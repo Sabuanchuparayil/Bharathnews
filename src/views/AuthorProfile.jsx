@@ -62,6 +62,15 @@ const AuthorProfile = ({ slug, initialProfile = null, initialArticles = [] }) =>
             <h1 className="font-display font-bold text-3xl text-stone-900 dark:text-white">{profile.displayName}</h1>
             <p className="text-brand-700 dark:text-brand-300 mt-1">{profile.title || 'Reporter'}</p>
             {profile.bio && <p className="mt-3 text-gray-600 dark:text-gray-300 max-w-2xl">{profile.bio}</p>}
+            {profile.socialLinks && Object.values(profile.socialLinks).some(url => typeof url === 'string' && url.startsWith('https://')) && (
+              <p className="mt-3 flex flex-wrap gap-3 text-sm">
+                {Object.entries(profile.socialLinks).filter(([, url]) => typeof url === 'string' && url.startsWith('https://')).map(([platform, url]) => (
+                  <a key={platform} href={url} target="_blank" rel="noopener noreferrer" className="text-brand-700 dark:text-brand-300">
+                    {platform === 'x' ? 'X' : platform.charAt(0).toUpperCase() + platform.slice(1)}
+                  </a>
+                ))}
+              </p>
+            )}
           </div>
         </div>
 

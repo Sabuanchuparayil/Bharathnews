@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyEditorialRequest } from '@/lib/editorial-auth';
 import { capsAllow } from '@/lib/access-roles';
-import { bulkReviewArticles, validatePublishInput } from '@/lib/editorial-articles';
+import { bulkReviewArticles, validateBulkPublishInput } from '@/lib/editorial-articles';
 
 export const maxDuration = 60;
 
@@ -22,7 +22,7 @@ export async function POST(request) {
   try {
     let publishing = null;
     if (body.action === 'publish') {
-      const checked = validatePublishInput(body);
+      const checked = validateBulkPublishInput(body);
       if (checked.error) return NextResponse.json({ error: checked.error }, { status: 400 });
       publishing = checked.value;
     }

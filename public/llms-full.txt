@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Bharath News (https://www.thebharathnews.com) is a multilingual AI-powered news aggregation platform. We source articles from leading news publishers across India and the GCC region, curate them using AI-assisted classification, and deliver them to readers in their preferred language.
+The Bharath News (https://www.thebharathnews.com) is a news platform for India and the GCC region in English and Malayalam. Our newsroom publishes original reporting, and we also summarise stories from named publishers with a link to the source.
 
 ## Content Structure
 
@@ -12,7 +12,7 @@ Each article contains:
 - Summary (2-3 sentence overview)
 - Full content (complete article body)
 - Category (india, gcc, business, technology, sports, entertainment, health, education, jobs, realestate, world, lifestyle, opinion)
-- Language (en, hi, ml, ta, kn, te, bn)
+- Language (en, ml)
 - Published date
 - Source attribution
 - Featured image
@@ -51,13 +51,7 @@ Each article contains:
 | Code | Language | Script | Primary Audience |
 |------|----------|--------|------------------|
 | en | English | Latin | Pan-India, International, NRI globally |
-| hi | Hindi | Devanagari | North India, National audience |
 | ml | Malayalam | Malayalam | Kerala, Gulf Malayali diaspora (UAE, Saudi, Qatar) |
-| ta | Tamil | Tamil | Tamil Nadu, Sri Lanka, Singapore, Malaysia |
-| kn | Kannada | Kannada | Karnataka, Bengaluru tech community |
-| te | Telugu | Telugu | Andhra Pradesh, Telangana, US Telugu diaspora |
-| bn | Bengali | Bengali | West Bengal, Bangladesh border |
-| ur | Urdu | Nastaliq | Urdu-speaking communities across India |
 
 ## URL Structure
 

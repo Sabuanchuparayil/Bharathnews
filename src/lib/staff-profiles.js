@@ -9,10 +9,34 @@ function cleanText(value, max) {
 }
 
 function migrationHint(message) {
+  if (/social_links/i.test(message || '')) {
+    return 'Run supabase/migrations/2026122030_featured.sql in the Supabase SQL editor.';
+  }
   if (/staff_profiles|author_photo_url|author_title|schema cache|does not exist/i.test(message || '')) {
     return 'Run supabase/migrations/20261110120000_staff_profiles.sql in the Supabase SQL editor.';
   }
   return '';
+}
+
+const SOCIAL_KEYS = ['x', 'linkedin', 'facebook', 'website'];
+
+function parseSocialLinks(body) {
+  const raw = body?.socialLinks && typeof body.socialLinks === 'object' && !Array.isArray(body.socialLinks)
+    ? body.socialLinks
+    : {};
+  const socialLinks = {};
+  for (const key of SOCIAL_KEYS) {
+    const value = cleanText(raw[key], 300);
+    if (!value) continue;
+    if (!/^https:\/\//i.test(value)) return { error: 'Social links must be https URLs.' };
+    try {
+      new URL(value);
+    } catch {
+      return { error: 'A social link is not a valid URL.' };
+    }
+    socialLinks[key] = value;
+  }
+  return { value: socialLinks };
 }
 
 function httpError(message, status) {
@@ -176,6 +200,9 @@ export function validateStaffInput(body, { partial = false } = {}) {
   }
   if (title && title.length > 80) return { error: 'Role title is too long.' };
 
+  const socials = parseSocialLinks(body);
+  if (socials.error) return { error: socials.error };
+
   return {
     value: {
       displayName,
@@ -187,6 +214,7 @@ export function validateStaffInput(body, { partial = false } = {}) {
       sortOrder,
       isActive,
       assignedTopics,
+      socialLinks: socials.value,
     },
   };
 }
@@ -473,6 +501,7 @@ export async function createStaffProfile(input, { userId = null } = {}) {
     sort_order: input.sortOrder,
     is_active: input.isActive,
     assigned_topics: input.assignedTopics || [],
+    social_links: input.socialLinks || {},
     created_at: now,
     updated_at: now,
   };
@@ -516,6 +545,7 @@ export async function updateStaffProfile(id, input) {
     sort_order: input.sortOrder,
     is_active: input.isActive,
     assigned_topics: input.assignedTopics || [],
+    social_links: input.socialLinks || {},
     updated_at: new Date().toISOString(),
   };
   // Allow linking/unlinking a user account.

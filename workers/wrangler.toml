@@ -4,8 +4,8 @@ compatibility_date = "2024-01-01"
 account_id = "911b68ad483550a94c3105c3a69df043"
 
 [triggers]
-# Free plan: max 5 crons. Logic is split in code; */5 = publish+distribute, */10 = ingest
-crons = ["*/5 * * * *", "*/10 * * * *", "0 8 * * *", "0 2 * * *"]
+# Free plan: max 5 crons. * * * * * = scheduled desk publish only; */5 = publish+distribute, */10 = ingest
+crons = ["* * * * *", "*/5 * * * *", "*/10 * * * *", "0 8 * * *", "0 2 * * *"]
 
 # When traffic grows and you upgrade to Workers Paid ($5/mo):
 #   1. Set PIPELINE_TIER = "paid" below

@@ -6,7 +6,11 @@ const SITE_NAME = 'The Bharath News';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
 
 function getAccessibleImageUrl(imageUrl) {
-  if (!imageUrl || isStoredPlaceholderImage(imageUrl)) return DEFAULT_OG_IMAGE;
+  if (!imageUrl) return DEFAULT_OG_IMAGE;
+  if (imageUrl.includes('/api/og?') || imageUrl.endsWith('/api/og')) {
+    return imageUrl.startsWith('http') ? imageUrl : `${SITE_URL}${imageUrl.startsWith('/') ? imageUrl : `/${imageUrl}`}`;
+  }
+  if (isStoredPlaceholderImage(imageUrl)) return DEFAULT_OG_IMAGE;
   if (imageUrl.startsWith(SITE_URL)) return imageUrl;
   if (imageUrl.startsWith('/')) return `${SITE_URL}${imageUrl}`;
   // Direct HTTPS URL for social crawlers (Facebook/Telegram) — avoids Next.js proxy cache collisions
@@ -118,12 +122,14 @@ export function articleLanguageAlternates(slug, language = 'en', translations = 
 }
 
 export function articleOgImageUrl({ title, category, language, imageUrl }) {
-  if (imageUrl && !isStoredPlaceholderImage(imageUrl)) return getAccessibleImageUrl(imageUrl);
   const params = new URLSearchParams({
     title: String(title || 'The Bharath News').slice(0, 140),
     cat: String(category || 'News').slice(0, 40),
     lang: language === 'ml' ? 'ml' : 'en',
   });
+  if (imageUrl && !isStoredPlaceholderImage(imageUrl)) {
+    params.set('img', getAccessibleImageUrl(imageUrl));
+  }
   return `${SITE_URL}/api/og?${params.toString()}`;
 }
 

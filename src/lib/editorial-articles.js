@@ -70,6 +70,27 @@ function assertPublishImage(article) {
   }
 }
 
+function deskSourceType(value) {
+  return value === 'licensed' ? 'licensed' : 'original';
+}
+
+function assertPublishLicence(article) {
+  const type = deskSourceType(article.source_type ?? article.sourceType);
+  if (type !== 'licensed') return;
+  const ref = cleanText(article.licence_reference ?? article.licenceReference, 200);
+  if (ref.length < 4) throw badRequest('Add the licence reference before publishing a licensed story.');
+}
+
+function publishSourceFields(article) {
+  const sourceType = deskSourceType(article.source_type ?? article.sourceType);
+  return {
+    source_type: sourceType,
+    licence_reference: sourceType === 'licensed'
+      ? cleanText(article.licence_reference ?? article.licenceReference, 200)
+      : '',
+  };
+}
+
 /** Checked on every publish: the board member signs it off and confirms the category. */
 export function validatePublishInput(body) {
   const publisherSlug = slugify(body?.publisherSlug || '');
@@ -83,6 +104,13 @@ export function validatePublishInput(body) {
     ? body.skipMalayalam === true
     : null;
   return { value: { publisherSlug, category: categories[0], categories, skipEnglish, skipMalayalam } };
+}
+
+/** Bulk publish keeps each story's own category; only the board member is shared. */
+export function validateBulkPublishInput(body) {
+  const publisherSlug = slugify(body?.publisherSlug || '');
+  if (!publisherSlug) return { error: 'Choose the editorial board member publishing these stories.' };
+  return { value: { publisherSlug, category: '', categories: [], skipEnglish: null, skipMalayalam: null } };
 }
 
 function chosenCategories(body, fallback) {
@@ -218,6 +246,9 @@ export function validateEditorialInput(body, { partial = false, languages = null
   const imageLicence = cleanText(body.imageLicence || body.image_licence, 120);
   const imageKind = body.imageKind === 'illustrative' || body.image_kind === 'illustrative' ? 'illustrative' : 'file_photo';
   const featured = typeof body.featured === 'boolean' ? body.featured : null;
+  const hasSource = body.sourceType !== undefined || body.source_type !== undefined;
+  const sourceType = deskSourceType(body.sourceType || body.source_type);
+  const licenceReference = cleanText(body.licenceReference || body.licence_reference, 200);
   const other = body.translation && typeof body.translation === 'object' ? body.translation : null;
 
   if (!partial || body.title !== undefined) {
@@ -231,6 +262,9 @@ export function validateEditorialInput(body, { partial = false, languages = null
     if (author.length < 2) return { error: 'Add an author name.' };
   }
   if (imageUrl && !/^https?:\/\//i.test(imageUrl)) return { error: 'Cover image must be an http(s) URL.' };
+  if (sourceType === 'licensed' && licenceReference.length < 4) {
+    return { error: 'Add the licence reference for a licensed story.' };
+  }
 
   let scheduledAt = null;
   if (body.scheduledAt) {
@@ -284,6 +318,10 @@ export function validateEditorialInput(body, { partial = false, languages = null
       imageLicence,
       imageKind,
       ...(featured === null ? {} : { featured }),
+      ...(hasSource || !partial ? {
+        sourceType,
+        licenceReference: sourceType === 'licensed' ? licenceReference : '',
+      } : {}),
       skipEnglish: body && Object.prototype.hasOwnProperty.call(body, 'skipEnglish')
         ? body.skipEnglish === true && language !== 'en'
         : null,
@@ -437,6 +475,7 @@ export async function createEditorialArticle(input, editor, { publishNow = false
       image_credit: resolved.imageCredit || '',
       image_alt: resolved.imageAlt || '',
     });
+    assertPublishLicence(resolved);
     assertBilingual({ ...resolved, translations, ...flags }, languages);
     byline = await resolveBoardMember(supabase, publishing.publisherSlug);
     categories = publishing.categories?.length ? publishing.categories : [publishing.category];
@@ -484,7 +523,7 @@ export async function createEditorialArticle(input, editor, { publishNow = false
     category,
     categories,
     source,
-    source_type: 'original',
+    ...publishSourceFields(resolved),
     featured: resolved.featured === true,
     ...byline,
     language: resolved.language,
@@ -573,6 +612,7 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
     image_licence: resolved.imageLicence || '',
     image_kind: resolved.imageKind || 'file_photo',
     ...(typeof input.featured === 'boolean' ? { featured: input.featured } : {}),
+    ...(input.sourceType ? publishSourceFields(input) : {}),
     skip_english: flags.skipEnglish,
     skip_malayalam: flags.skipMalayalam,
     category: resolved.category,
@@ -869,6 +909,7 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
   if (action === 'publish') {
     if (!publishing) throw badRequest('Choose the editorial board member and confirm the category before publishing.');
     assertPublishImage(existing);
+    assertPublishLicence(existing);
     const flags = resolveSkipFlags(existing, publishing, existing);
     const translations = await withAutomaticPartner({
       language: existing.language,
@@ -891,13 +932,15 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
       ...byline,
       skip_english: flags.skipEnglish,
       skip_malayalam: flags.skipMalayalam,
-      category: publishing.categories?.[0] || publishing.category,
-      categories: publishing.categories?.length ? publishing.categories : [publishing.category],
+      category: publishing.categories?.[0] || publishing.category || existing.category,
+      categories: publishing.categories?.length
+        ? publishing.categories
+        : (existing.categories?.length ? existing.categories : [existing.category]),
       is_ai_assisted: false,
       translations: markTranslationsReviewed(translations, languages, flags),
       editorial_status: 'published',
       published_at: existing.published_at || now,
-      source_type: 'original',
+      ...publishSourceFields(existing),
     };
   } else if (action === 'needs_revision') {
     patch = { ...patch, editorial_status: 'needs_revision', revision_count: (existing.revision_count || 0) + 1 };
@@ -1061,6 +1104,7 @@ export async function publishDueDrafts() {
     }
     try {
       assertPublishImage(row);
+      assertPublishLicence(row);
     } catch (err) {
       skipped.push({ id: row.id, title: row.title, reason: err.message });
       continue;
@@ -1071,7 +1115,7 @@ export async function publishDueDrafts() {
       translations: markTranslationsReviewed(translations, languages, flags),
       editorial_status: 'published',
       published_at: now,
-      source_type: 'original',
+      ...publishSourceFields(row),
     }, row.id);
     const article = rowToApp(saved);
     await onArticlePublished({ ...article, editorialStatus: 'published' });

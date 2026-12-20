@@ -16,7 +16,7 @@ export async function generateMetadata({ params, searchParams }) {
   const query = await searchParams;
   const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
   const raw = await getArticleBySlugAdmin(slug);
-  if (!raw) return { title: 'Article not found' };
+  if (!raw) notFound();
   if (raw.editorialStatus === 'unpublished') {
     return {
       title: 'Story removed | The Bharath News',
@@ -24,7 +24,7 @@ export async function generateMetadata({ params, searchParams }) {
     };
   }
   const article = raw.editorialStatus === 'published' || !raw.editorialStatus ? raw : null;
-  if (!article) return { title: 'Article not found' };
+  if (!article) notFound();
 
   const publishedTime = articlePublishedIso(article) || undefined;
   const modifiedTime = articleModifiedIso(article) || publishedTime;

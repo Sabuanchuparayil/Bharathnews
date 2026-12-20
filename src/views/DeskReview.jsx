@@ -69,6 +69,8 @@ const DeskReview = () => {
   const [bulkConfirm, setBulkConfirm] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkAssignee, setBulkAssignee] = useState('');
+  const [bulkPublisher, setBulkPublisher] = useState('');
+  const [board, setBoard] = useState([]);
   const [arrivedAfter, setArrivedAfter] = useState('');
   const [arrivedBefore, setArrivedBefore] = useState('');
   const bulkKey = useRef('');
@@ -103,8 +105,15 @@ const DeskReview = () => {
 
   useEffect(() => {
     deskFetch('/api/desk/staff?all=0')
-      .then(data => setEditors((data.staff || []).filter(s => s.userId)))
-      .catch(() => setEditors([]));
+      .then(data => {
+        const staff = data.staff || [];
+        setEditors(staff.filter(person => person.userId));
+        setBoard(staff.filter(person => person.slug));
+      })
+      .catch(() => {
+        setEditors([]);
+        setBoard([]);
+      });
   }, []);
 
   useEffect(() => {
@@ -145,6 +154,10 @@ const DeskReview = () => {
       toast.error('Choose who to assign the selected stories to.');
       return;
     }
+    if (action === 'publish' && !bulkPublisher) {
+      toast.error('Choose the editorial board member.');
+      return;
+    }
     setBulkBusy(true);
     try {
       const data = await deskFetch('/api/desk/articles/bulk', {
@@ -154,13 +167,15 @@ const DeskReview = () => {
           ids: selected,
           notes: note,
           assignTo: action === 'assign' ? bulkAssignee : undefined,
+          publisherSlug: action === 'publish' ? bulkPublisher : undefined,
           idempotencyKey: bulkKey.current,
         }),
       });
       const failed = data.failed || 0;
+      const reasons = (data.results || []).filter(item => !item.ok).slice(0, 3).map(item => item.error).filter(Boolean);
       if (data.replayed) toast.info('That batch already ran.');
-      else if (failed) toast.error(`${failed} of ${selected.length} stories could not be updated.`);
-      else toast.success(action === 'reject' ? `Rejected ${selected.length} stories.` : action === 'restore' ? `Restored ${selected.length} stories.` : action === 'assign' ? `Assigned ${selected.length} stories.` : `Updated ${selected.length} stories.`);
+      else if (failed) toast.error(`${failed} of ${data.results?.length || selected.length} stories could not be updated.${reasons.length ? ` ${reasons.join(' ')}` : ''}`);
+      else toast.success(action === 'reject' ? `Rejected ${selected.length} stories.` : action === 'restore' ? `Restored ${selected.length} stories.` : action === 'assign' ? `Assigned ${selected.length} stories.` : action === 'publish' ? `Published ${selected.length} stories.` : `Updated ${selected.length} stories.`);
       setBulkNote('');
       setBulkConfirm('');
       await load();
@@ -386,6 +401,19 @@ const DeskReview = () => {
                     <>
                       <button type="button" onClick={() => askBulk('reject')} className="px-4 py-2 bg-red-700 text-white rounded-xl text-sm">Reject selected</button>
                       <button type="button" onClick={() => askBulk('needs_revision')} className="px-4 py-2 bg-amber-600 text-white rounded-xl text-sm">Request changes</button>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={bulkPublisher}
+                          onChange={event => setBulkPublisher(event.target.value)}
+                          className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2 text-sm"
+                        >
+                          <option value="">Published by…</option>
+                          {board.map(person => (
+                            <option key={person.slug} value={person.slug}>{person.displayName}</option>
+                          ))}
+                        </select>
+                        <button type="button" onClick={() => askBulk('publish')} disabled={!bulkPublisher} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white disabled:opacity-50">Publish selected</button>
+                      </span>
                       {canAssign && (
                         <span className="flex flex-wrap items-center gap-2">
                           <select
@@ -407,11 +435,11 @@ const DeskReview = () => {
               ) : (
                 <div className="space-y-2">
                   <p className="text-sm">
-                    {bulkConfirm === 'restore' ? 'Restore' : bulkConfirm === 'needs_revision' ? 'Request changes on' : bulkConfirm === 'assign' ? 'Assign' : 'Reject'} {selected.length} {selected.length === 1 ? 'story' : 'stories'}?
+                    {bulkConfirm === 'restore' ? 'Restore' : bulkConfirm === 'needs_revision' ? 'Request changes on' : bulkConfirm === 'assign' ? 'Assign' : bulkConfirm === 'publish' ? 'Publish' : 'Reject'} {selected.length} {selected.length === 1 ? 'story' : 'stories'}?
                     {selectedDates[0] ? ` Oldest arrived ${dubaiLabel(selectedDates[0])}. Newest ${dubaiLabel(selectedDates[selectedDates.length - 1])} (Dubai time).` : ''}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={bulkBusy} onClick={() => runBulk(bulkConfirm)} className="px-4 py-2 rounded-xl text-sm bg-red-700 text-white disabled:opacity-50">
+                    <button type="button" disabled={bulkBusy} onClick={() => runBulk(bulkConfirm)} className={`px-4 py-2 rounded-xl text-sm text-white disabled:opacity-50 ${bulkConfirm === 'reject' ? 'bg-red-700' : 'bg-brand-600'}`}>
                       {bulkBusy ? 'Working…' : 'Confirm'}
                     </button>
                     <button type="button" onClick={() => setBulkConfirm('')} className="px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10">Cancel</button>

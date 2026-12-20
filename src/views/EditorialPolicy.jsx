@@ -59,8 +59,8 @@ const EditorialPolicy = () => (
       </h1>
       <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
         The Bharath News is committed to accurate, fair, and independent journalism. This policy explains
-        how we produce, verify, and correct our content. It applies to all our coverage across English,
-        Malayalam, Hindi, and Tamil.
+        how we produce, verify, and correct our content. It applies to all our coverage in English
+        and Malayalam.
       </p>
       <p className="text-sm text-gray-500 dark:text-gray-400 mt-4">Last updated: 12 June 2026</p>
     </header>
@@ -166,7 +166,7 @@ const EditorialPolicy = () => (
 
       <Section id="ownership" icon={Building2} title="Ownership &amp; funding">
         <p>
-          The Bharath News is owned by <strong className="font-semibold text-gray-900 dark:text-white">Cybpress innovative solutions LLP</strong> and
+          The Bharath News is owned by <strong className="font-semibold text-gray-900 dark:text-white">Seeglob Services LLP</strong> and
           funded primarily through advertising and affiliate partnerships. Commercial relationships do not
           influence our reporting.
         </p>

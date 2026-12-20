@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
   const { postId } = await params;
   const post = await getCreatorPostServer(postId);
-  if (!post) return { title: 'Post not found' };
+  if (!post) notFound();
   return siteMetadata({
     title: post.title,
     description: post.excerpt || post.summary || post.content?.slice(0, 160),

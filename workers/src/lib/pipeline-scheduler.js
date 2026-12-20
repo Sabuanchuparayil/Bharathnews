@@ -7,7 +7,7 @@ import { getLimits, getCronPublishOpts } from './cf-limits.js';
 import { processDistributionJobs, backfillDistributionJobs } from './distribution-jobs.js';
 import { REGIONAL_LANGUAGES } from './regional-feeds.js';
 
-async function publishScheduledDesk(env) {
+export async function publishScheduledDesk(env) {
   const site = String(env.MAIN_SITE_URL || '').replace(/\/$/, '');
   const secret = env.WORKER_API_SECRET;
   if (!site || !secret) return null;

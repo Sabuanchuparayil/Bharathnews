@@ -85,7 +85,7 @@ const Contact = () => {
             <MapPin className="w-5 h-5 text-brand-600 dark:text-brand-400 mb-3" />
             <h2 className="font-display font-semibold text-gray-900 dark:text-white mb-1">Coverage</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              India &amp; GCC — English, Malayalam, Hindi, Tamil, and more.
+              India &amp; GCC — English and Malayalam.
             </p>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 px-1">

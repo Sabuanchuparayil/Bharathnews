@@ -64,13 +64,13 @@ function VideosContent() {
 
   const emptyDescription = activeLanguage === 'all'
     ? "We're syncing the latest videos from regional news channels. Check back shortly."
-    : 'No videos found for this language yet. Try All Languages or another regional feed.';
+    : 'No videos found for this language yet. Try All Languages or another channel.';
 
   return (
     <Layout mainClassName="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="font-display font-bold text-3xl text-gray-900 dark:text-white mb-2">Latest Videos</h1>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-        Regional news channels in Malayalam, Tamil, Telugu, Kannada, and Bengali
+        Malayalam news channels
       </p>
 
       <div className="mb-6">

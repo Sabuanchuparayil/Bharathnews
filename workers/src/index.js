@@ -15,7 +15,7 @@ import { handleFixSlugs } from './handlers/fix-slugs.js';
 import { authorizeManualTrigger, isProtectedApiPath, requireApiSecret } from './lib/api-auth.js';
 import { countRows, supabaseHeaders } from './lib/supabase-rest.js';
 import { getLimits, getCronPublishOpts } from './lib/cf-limits.js';
-import { runScheduledPipeline, runPublishOnlyTick, runDistributionJobsTick, runIngestTick, runSingleLangIngestTick, runVideoFetchTick } from './lib/pipeline-scheduler.js';
+import { runScheduledPipeline, runPublishOnlyTick, runDistributionJobsTick, runIngestTick, runSingleLangIngestTick, runVideoFetchTick, publishScheduledDesk } from './lib/pipeline-scheduler.js';
 import { handleIngestLang, handleRegionalIngestCron } from './handlers/ingest-lang.js';
 
 export default {
@@ -29,6 +29,11 @@ export default {
 
     if (cron === '0 2 * * *') {
       await handleSeoUpdate(env);
+      return;
+    }
+
+    if (cron === '* * * * *') {
+      await publishScheduledDesk(env);
       return;
     }
 

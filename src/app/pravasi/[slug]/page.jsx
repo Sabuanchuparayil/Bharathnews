@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const post = await getPublishedPravasiPost(slug);
-  if (!post) return { title: 'Not found' };
+  if (!post) notFound();
   return siteMetadata({
     title: post.title,
     description: post.excerpt || post.body?.slice(0, 160),

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+
 import AuthorProfile from '@/views/AuthorProfile';
 import { siteMetadata, safeJsonLd } from '@/lib/metadata';
 import { SITE_URL } from '@/lib/site-url';
@@ -6,20 +7,14 @@ import { getStaffBySlug, listArticlesByAuthorSlug, toPublicStaffProfile } from '
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  try {
-    const profile = await getStaffBySlug(slug);
-    if (!profile || profile.isActive === false) {
-      return siteMetadata({ title: 'Author', path: `/authors/${slug}` });
-    }
-    return siteMetadata({
-      title: `${profile.displayName} · ${profile.title || 'Reporter'}`,
-      description: profile.bio || `${profile.displayName} writes for The Bharath News.`,
-      path: `/authors/${profile.slug}`,
-      image: profile.photoURL || undefined,
-    });
-  } catch {
-    return siteMetadata({ title: 'Author', path: `/authors/${slug}` });
-  }
+  const profile = await getStaffBySlug(slug).catch(() => null);
+  if (!profile || profile.isActive === false) notFound();
+  return siteMetadata({
+    title: `${profile.displayName} · ${profile.title || 'Reporter'}`,
+    description: profile.bio || `${profile.displayName} writes for The Bharath News.`,
+    path: `/authors/${profile.slug}`,
+    image: profile.photoURL || undefined,
+  });
 }
 
 export default async function AuthorPage({ params }) {

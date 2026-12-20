@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
   const { handle } = await params;
   const profile = await getCreatorProfileBySlugServer(handle);
-  if (!profile) return { title: 'Creator not found' };
+  if (!profile) notFound();
   return siteMetadata({
     title: `@${profile.slug} | ${profile.displayName}`,
     description: profile.tagline || profile.bio || `${profile.displayName} on The Bharath News`,

@@ -26,6 +26,7 @@ const EMPTY_FORM = {
   sortOrder: 100,
   isActive: true,
   assignedTopics: [],
+  socialLinks: { x: '', linkedin: '', facebook: '', website: '' },
 };
 
 const EMPTY_INVITE = {
@@ -217,6 +218,12 @@ const AdminStaff = () => {
       sortOrder: person.sortOrder ?? 100,
       isActive: person.isActive !== false,
       assignedTopics: person.assignedTopics || [],
+      socialLinks: {
+        x: person.socialLinks?.x || '',
+        linkedin: person.socialLinks?.linkedin || '',
+        facebook: person.socialLinks?.facebook || '',
+        website: person.socialLinks?.website || '',
+      },
     });
   };
 
@@ -745,6 +752,22 @@ function ProfileForm({ form, set, onSubmit, saving, uploading, onUpload, onCance
         <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e => onUpload?.(e.target.files?.[0])} className="block w-full text-sm mt-1" />
       </div>
       {form.photoURL && <img src={form.photoURL} alt="" className="w-16 h-16 rounded-full object-cover" />}
+      {[
+        ['x', 'X profile'],
+        ['linkedin', 'LinkedIn'],
+        ['facebook', 'Facebook'],
+        ['website', 'Website'],
+      ].map(([key, label]) => (
+        <div key={key}>
+          <label className="block text-sm font-medium mb-1">{label}</label>
+          <input
+            value={form.socialLinks?.[key] || ''}
+            onChange={e => set('socialLinks', { ...(form.socialLinks || {}), [key]: e.target.value })}
+            placeholder="https://"
+            className={inputClass}
+          />
+        </div>
+      ))}
       <div>
         <label className="block text-sm font-medium mb-1">Sort order</label>
         <input type="number" value={form.sortOrder} onChange={e => set('sortOrder', Number(e.target.value))} className={`${inputClass} w-24`} />

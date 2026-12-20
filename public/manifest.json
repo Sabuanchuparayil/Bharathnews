@@ -1,7 +1,7 @@
 {
   "name": "The Bharath News — Breaking News from India & GCC",
   "short_name": "BharathNews",
-  "description": "India's multilingual news app — breaking news from India & Gulf/GCC in 8 languages. Politics, cricket, Bollywood, business, technology & NRI community updates. Trusted by Indians worldwide.",
+  "description": "Breaking news from India & Gulf/GCC in English and Malayalam. Politics, cricket, Bollywood, business, technology & NRI community updates. Trusted by Indians worldwide.",
   "start_url": "/?source=pwa",
   "id": "/?source=pwa",
   "display": "standalone",

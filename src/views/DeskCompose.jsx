@@ -33,6 +33,8 @@ const EMPTY = {
   imageAlt: '',
   imageCaption: '',
   featured: false,
+  sourceType: 'original',
+  licenceReference: '',
   scheduledAt: '',
   skipEnglish: false,
   skipMalayalam: false,
@@ -141,6 +143,8 @@ const DeskCompose = () => {
           imageKind: article.imageKind || 'file_photo',
           scheduledAt: toDubaiInput(article._scheduledAtIso),
           featured: article.featured === true,
+          sourceType: article.sourceType === 'licensed' ? 'licensed' : 'original',
+          licenceReference: article.licenceReference || '',
           skipEnglish: article.skipEnglish === true && language !== 'en',
           skipMalayalam: article.skipMalayalam === true && language !== 'ml',
           versions,
@@ -183,6 +187,8 @@ const DeskCompose = () => {
       skipMalayalam,
       scheduledAt: dubaiInputToIso(form.scheduledAt),
       featured: form.featured === true,
+      sourceType: form.sourceType === 'licensed' ? 'licensed' : 'original',
+      licenceReference: form.sourceType === 'licensed' ? form.licenceReference : '',
       publishNow,
       translations,
     };
@@ -563,6 +569,28 @@ const DeskCompose = () => {
             <input type="checkbox" checked={form.featured === true} onChange={e => set('featured', e.target.checked)} />
             Feature this story at the top of the homepage and its section
           </label>
+          <label className="block text-sm font-medium">
+            Source
+            <select
+              value={form.sourceType === 'licensed' ? 'licensed' : 'original'}
+              onChange={e => set('sourceType', e.target.value)}
+              className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm"
+            >
+              <option value="original">Original reporting</option>
+              <option value="licensed">Licensed</option>
+            </select>
+          </label>
+          {form.sourceType === 'licensed' && (
+            <label className="block text-sm font-medium">
+              Licence reference
+              <input
+                value={form.licenceReference}
+                onChange={e => set('licenceReference', e.target.value)}
+                placeholder="Contract, wire code, or permission note"
+                className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm"
+              />
+            </label>
+          )}
           {revisions.length > 0 && (
             <div className="rounded-2xl border border-stone-200 dark:border-white/10 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">

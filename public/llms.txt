@@ -1,14 +1,14 @@
 # The Bharath News
 
-> India's leading multilingual news aggregator serving breaking news from India and GCC/Gulf countries to 1.4 billion Indians and the global Indian diaspora. Real-time coverage in 8 languages.
+> News from India and the GCC/Gulf countries for Indians at home and the global Indian diaspora, in English and Malayalam.
 
 ## About
 
-The Bharath News is a comprehensive multilingual digital news platform delivering real-time breaking news from India and the Gulf Cooperation Council (GCC) countries. We serve the Indian population domestically and the massive NRI (Non-Resident Indian) community across UAE, Saudi Arabia, Qatar, Bahrain, Kuwait, and Oman with news in their native languages.
+The Bharath News is a digital news platform covering India and the Gulf Cooperation Council (GCC) countries. We serve Indians at home and the NRI (Non-Resident Indian) community across UAE, Saudi Arabia, Qatar, Bahrain, Kuwait, and Oman, in English and Malayalam.
 
 ## Target Audience
 
-- Indians living in India seeking latest news in their regional language
+- Indians living in India seeking the latest news in English or Malayalam
 - NRI (Non-Resident Indians) in Gulf/GCC countries staying connected with home
 - Indian diaspora worldwide interested in India and Gulf affairs
 - Business professionals tracking Indian economy, stock markets, and startups
@@ -20,11 +20,6 @@ The Bharath News is a comprehensive multilingual digital news platform deliverin
 - **India News**: Parliament sessions, state politics (all 28 states & 8 UTs), Supreme Court verdicts, election results, government schemes, Modi government updates, opposition news, policy changes
 - **GCC/Gulf News**: UAE laws affecting Indians, Saudi Arabia Iqama updates, Qatar labor laws, Indian community events in Gulf, Gulf job market, remittance policies, visa rules for Indians
 - **Kerala News (മലയാളം)**: State politics, festivals, Gulf Malayali community, Onam, education, floods, CPM-Congress politics, IT sector Technopark
-- **Tamil Nadu News (தமிழ்)**: Dravidian politics, Chennai developments, Jallikattu, Tamil cinema, AIADMK-DMK, auto sector
-- **Telugu News (తెలుగు)**: Andhra Pradesh, Telangana, Hyderabad IT, Telugu cinema Tollywood, Amaravati capital
-- **Karnataka News (ಕನ್ನಡ)**: Bengaluru tech hub, Karnataka politics, Kannada cinema Sandalwood
-- **Bengali News (বাংলা)**: West Bengal politics, Kolkata, Durga Puja, TMC-BJP, Bengal cultural events
-- **Hindi News (हिंदी)**: National politics, UP Bihar MP news, Bollywood, North India affairs, agriculture
 - **Business & Economy**: Sensex, Nifty, BSE/NSE stock market, Indian startups, IPO listings, RBI monetary policy, rupee exchange rate, gold prices India, cryptocurrency India
 - **Technology**: Indian tech companies (TCS, Infosys, Wipro), AI in India, Digital India, UPI, 5G rollout, EV market India, ISRO space missions
 - **Cricket & Sports**: BCCI, IPL, India national team, World Cup, T20, ODI, Test cricket, Virat Kohli, Rohit Sharma, Olympic athletes, ISL football, Pro Kabaddi
@@ -37,13 +32,7 @@ The Bharath News is a comprehensive multilingual digital news platform deliverin
 ## Languages Supported
 
 - **English** (en) — Pan-India and international audience
-- **Hindi** (hi) — हिन्दी — North India, national language
 - **Malayalam** (ml) — മലയാളം — Kerala, Gulf Malayali community
-- **Tamil** (ta) — தமிழ் — Tamil Nadu, Sri Lankan Tamils, Singapore
-- **Telugu** (te) — తెలుగు — Andhra Pradesh, Telangana
-- **Kannada** (kn) — ಕನ್ನಡ — Karnataka
-- **Bengali** (bn) — বাংলা — West Bengal, Bangladesh border regions
-- **Urdu** (ur) — اردو — Urdu-speaking communities across India
 
 ## Geographic Coverage
 
@@ -58,7 +47,8 @@ United Arab Emirates (Dubai, Abu Dhabi, Sharjah), Saudi Arabia (Riyadh, Jeddah, 
 - **Website**: https://www.thebharathnews.com
 - **About**: https://www.thebharathnews.com/about
 - **Sitemap**: https://www.thebharathnews.com/sitemap.xml
-- **News Sitemap**: https://www.thebharathnews.com/news-sitemap.xml
+- **News Sitemap (English)**: https://www.thebharathnews.com/sitemap-news-en.xml
+- **News Sitemap (Malayalam)**: https://www.thebharathnews.com/sitemap-news-ml.xml
 - **RSS Feed (English and Malayalam)**: https://www.thebharathnews.com/feed.xml
 - **RSS Feed (English)**: https://www.thebharathnews.com/feed.xml?lang=en
 - **RSS Feed (Malayalam)**: https://www.thebharathnews.com/feed.xml?lang=ml
