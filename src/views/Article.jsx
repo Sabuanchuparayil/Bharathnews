@@ -21,6 +21,7 @@ import { getArticleBySlug } from '../services/articles';
 import { useAuth } from '../context/AuthContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { editorialSourceName } from '@/lib/site-settings';
+import { formatArticleDateDubai } from '@/utils/articleDates';
 import { useInterests } from '../context/InterestContext';
 import { getArticleSourceLang, resolveArticleDisplay } from '../lib/article-translations';
 import { useLanguage } from '../context/LanguageContext';
@@ -29,7 +30,7 @@ import Breadcrumbs, { categoryCrumb } from '../components/Breadcrumbs';
 import ArticleText from '../components/ArticleText';
 import { articleCategoryIds } from '@/config/category-taxonomy';
 
-const Article = ({ slug: slugProp, initialArticle = null }) => {
+const Article = ({ slug: slugProp, initialArticle = null, publishedDates = null, viewLang = 'en' }) => {
   const slug = slugProp;
   const { user, isBookmarked, isLiked, toggleBookmark, toggleLike } = useAuth();
   const { settings } = useSiteSettings();
@@ -180,6 +181,9 @@ const Article = ({ slug: slugProp, initialArticle = null }) => {
   const publishedDate = article.publishedAt?.seconds
     ? article.publishedAt.seconds * 1000
     : article.publishedAt;
+  const correctedIso = article._correctedAtIso
+    || (article.correctedAt?.seconds ? new Date(article.correctedAt.seconds * 1000).toISOString() : '');
+  const correctedLabel = correctedIso ? formatArticleDateDubai(correctedIso).label.replace(' (Asia/Dubai)', '') : '';
 
   const resolved = resolveArticleDisplay(mergedArticle || article, readLang);
   const displayTitle = resolved?.title || article.title;
@@ -260,9 +264,11 @@ const Article = ({ slug: slugProp, initialArticle = null }) => {
                   <Link href={authorHref} className="hover:text-brand-700">{byline}</Link>
                 ) : byline;
               })()}
+              {publishedDates}
               <span className="flex items-center space-x-1">
-                <Clock className="w-4 h-4" />
-                <span><RelativeTime date={publishedDate} /></span>
+                <Clock className="w-4 h-4" aria-hidden />
+                <span className="sr-only">Relative time: </span>
+                <RelativeTime date={publishedDate} />
               </span>
               <span className="text-brand-600 dark:text-brand-400 font-medium">{readTime} min read</span>
               {article.source && <span>Source: {article.source}</span>}
@@ -281,7 +287,7 @@ const Article = ({ slug: slugProp, initialArticle = null }) => {
           <div ref={heroRef} className="relative h-64 md:h-96 rounded-2xl overflow-hidden mb-8">
             <motion.img
               src={resolveArticleImage(article)}
-              alt={article.title}
+              alt={article.imageAlt || article.title}
               style={{ scale: imageScale, y: imageY }}
               className="w-full h-full object-cover"
             />
@@ -289,15 +295,12 @@ const Article = ({ slug: slugProp, initialArticle = null }) => {
           </div>
           {(!article.imageUrl || resolveArticleImage(article) !== article.imageUrl || isStoredPlaceholderImage(article.imageUrl)) ? (
             <p className="text-xs text-gray-500 -mt-6 mb-8">Illustrative photo. This is not a picture of the story.</p>
-          ) : article.imageCredit ? (
-            <p className="text-xs text-gray-500 -mt-6 mb-8">{article.imageCredit}</p>
-          ) : null}
-          {article.correctionNote && (
-            <p className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-              <span className="font-semibold">Correction. </span>{article.correctionNote}
+          ) : (article.imageCaption || article.imageCredit) ? (
+            <p className="text-xs text-gray-500 -mt-6 mb-8">
+              {article.imageCaption ? <span>{article.imageCaption} </span> : null}
+              {article.imageCredit || null}
             </p>
-          )}
-
+          ) : null}
           <AdSlot className="mb-8" />
 
           <div className="article-drop-cap prose prose-lg dark:prose-invert max-w-[720px] mx-auto text-stone-800 dark:text-gray-300 leading-[1.75] mb-8">
@@ -323,6 +326,15 @@ const Article = ({ slug: slugProp, initialArticle = null }) => {
               </a>
             )}
           </div>
+
+          {article.correctionNote && (
+            <p className="max-w-[720px] mx-auto mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+              <span className="font-semibold">
+                {correctedLabel ? `Corrected ${correctedLabel}: ` : 'Correction: '}
+              </span>
+              {article.correctionNote}
+            </p>
+          )}
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between py-4 border-t border-b border-gray-200 dark:border-gray-800 mb-8">
             <div className="flex flex-wrap items-center gap-2 sm:gap-4">

@@ -6,7 +6,18 @@ export default function robots() {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin/', '/dashboard/', '/settings/', '/bookmarks/', '/verify-email', '/complete-profile', '/api/'],
+        disallow: [
+          '/admin/',
+          '/dashboard/',
+          '/settings/',
+          '/bookmarks/',
+          '/verify-email',
+          '/complete-profile',
+          '/api/',
+          '/search?',
+          '/*?utm_',
+          '/*?fbclid=',
+        ],
       },
       // AI / LLM crawlers — explicitly allowed for maximum AI discoverability
       { userAgent: 'GPTBot', allow: '/' },
@@ -33,7 +44,11 @@ export default function robots() {
       { userAgent: 'OAI-SearchBot', allow: '/' },
       { userAgent: 'GeminiBot', allow: '/' },
     ],
-    sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/news-sitemap.xml`],
+    sitemap: [
+      `${SITE_URL}/sitemap.xml`,
+      `${SITE_URL}/sitemap-news-en.xml`,
+      `${SITE_URL}/sitemap-news-ml.xml`,
+    ],
     host: SITE_URL,
   };
 }

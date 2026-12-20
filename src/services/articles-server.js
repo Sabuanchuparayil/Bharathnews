@@ -3,7 +3,24 @@ import { rowToApp, rowsToApp, serializeDoc } from '@/lib/db-mapper';
 
 export { serializeDoc };
 
+const PUBLIC_ARTICLE_STATUSES = 'editorial_status.eq.published,editorial_status.is.null';
+
 export async function getArticleBySlugServer(slug) {
+  const decoded = decodeURIComponent(slug || '');
+  const supabase = getSupabaseAdmin();
+  const { data } = await supabase
+    .from('articles')
+    .select('*')
+    .eq('slug', decoded)
+    .or(PUBLIC_ARTICLE_STATUSES)
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  return serializeDoc(rowToApp(data));
+}
+
+/** Desk and unpublish explanation pages — includes non-public statuses. */
+export async function getArticleBySlugAdmin(slug) {
   const decoded = decodeURIComponent(slug || '');
   const supabase = getSupabaseAdmin();
   const { data } = await supabase.from('articles').select('*').eq('slug', decoded).limit(1).maybeSingle();

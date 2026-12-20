@@ -1,5 +1,6 @@
 import { SITE_URL } from '@/lib/site-url';
 import { isStoredPlaceholderImage } from '@/utils/articleImages';
+import { articleModifiedIso, articlePublishedIso } from '@/utils/articleDates';
 const SITE_NAME = 'The Bharath News';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
@@ -14,7 +15,7 @@ function getAccessibleImageUrl(imageUrl) {
   return DEFAULT_OG_IMAGE;
 }
 
-export function siteMetadata({ title, description, path = '', image, type = 'website', keywords, publishedTime, modifiedTime }) {
+export function siteMetadata({ title, description, path = '', image, type = 'website', keywords, publishedTime, modifiedTime, section }) {
   const url = languageUrl(path || '/').toString();
   const ogImage = image ? getAccessibleImageUrl(image) : DEFAULT_OG_IMAGE;
   const meta = {
@@ -44,6 +45,7 @@ export function siteMetadata({ title, description, path = '', image, type = 'web
   if (type === 'article') {
     if (publishedTime) meta.openGraph.publishedTime = publishedTime;
     if (modifiedTime) meta.openGraph.modifiedTime = modifiedTime;
+    if (section) meta.openGraph.section = section;
     meta.openGraph.authors = ['The Bharath News'];
     if (keywords?.length) {
       meta.other = { news_keywords: keywords.join(', ') };
@@ -136,33 +138,46 @@ const LANG_REGION_MAP = {
   ur: 'India, Pakistan',
 };
 
-export function articleJsonLd(article) {
-  const publishDate = article.publishedAt?.seconds
-    ? new Date(article.publishedAt.seconds * 1000).toISOString()
-    : new Date().toISOString();
-  const modifiedDate = article.updatedAt?.seconds
-    ? new Date(article.updatedAt.seconds * 1000).toISOString()
-    : publishDate;
-  const lang = LANG_MAP[article.language] || 'en';
+function capHeadline(text) {
+  const value = String(text || '').trim();
+  if (value.length <= 110) return value;
+  return `${value.slice(0, 107)}...`;
+}
+
+export function articleJsonLd(article, options = {}) {
+  const viewLang = options.viewLang === 'ml' ? 'ml' : (LANG_MAP[article.language] || 'en');
+  const publishDate = articlePublishedIso(article) || new Date().toISOString();
+  const modifiedDate = articleModifiedIso(article) || publishDate;
   const authorName = (article.author || '').trim();
-  const isDeskAuthor = !authorName || /bharath news|news ai|\bai\b/i.test(authorName);
+  const authorSlug = String(article.authorSlug || '').trim();
+  const heroUrl = article.imageUrl ? getAccessibleImageUrl(article.imageUrl) : `${SITE_URL}/og-default.png`;
+  const imageObject = {
+    '@type': 'ImageObject',
+    url: heroUrl,
+    ...(article.imageCredit ? { creditText: article.imageCredit } : {}),
+    ...(article.imageCaption ? { caption: article.imageCaption } : {}),
+  };
+  const personAuthor = authorName && authorSlug && !/news ai/i.test(authorName);
   return {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
-    headline: article.title,
+    headline: capHeadline(article.title),
     description: article.summary,
-    image: article.imageUrl ? [getAccessibleImageUrl(article.imageUrl)] : [`${SITE_URL}/og-default.png`],
+    url: `${SITE_URL}/article/${article.slug}${viewLang === 'ml' ? '?lang=ml' : ''}`,
+    image: [imageObject],
     datePublished: publishDate,
     dateModified: modifiedDate,
-    author: isDeskAuthor
+    author: personAuthor
       ? {
+        '@type': 'Person',
+        name: authorName,
+        url: `${SITE_URL}/authors/${authorSlug}`,
+        ...(article.authorTitle ? { jobTitle: article.authorTitle } : {}),
+      }
+      : {
         '@type': 'Organization',
         name: article.source || 'The Bharath News',
         url: SITE_URL,
-      }
-      : {
-        '@type': 'Person',
-        name: authorName,
       },
     publisher: {
       '@type': 'NewsMediaOrganization',
@@ -170,9 +185,12 @@ export function articleJsonLd(article) {
       url: SITE_URL,
       logo: { '@type': 'ImageObject', url: `${SITE_URL}/icons/icon-512x512.png`, width: 512, height: 512 },
     },
-    mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE_URL}/article/${article.slug}` },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': `${SITE_URL}/article/${article.slug}${viewLang === 'ml' ? '?lang=ml' : ''}`,
+    },
     articleSection: article.category || 'News',
-    inLanguage: lang,
+    inLanguage: viewLang,
     isAccessibleForFree: true,
     keywords: article.tags?.join(', ') || undefined,
     contentLocation: {

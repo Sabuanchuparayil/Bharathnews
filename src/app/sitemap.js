@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { SITE_URL } from '@/lib/site-url';
+import { isIndexable, readEditorialSourceForIndexing } from '@/lib/indexing';
 import { SECTIONS, CATEGORY_ROUTES } from '@/config/category-taxonomy';
 import { GUIDES } from '@/data/guides';
 
@@ -28,7 +29,8 @@ export default async function sitemap() {
     { url: `${SITE_URL}/about`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${SITE_URL}/privacy`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
     { url: `${SITE_URL}/terms`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${SITE_URL}/editorial`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
+    { url: `${SITE_URL}/editorial-policy`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
+    { url: `${SITE_URL}/corrections`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.35 },
     { url: `${SITE_URL}/team`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${SITE_URL}/contact`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.4 },
     { url: `${SITE_URL}/money/gold-rate-today`, lastModified: new Date(), changeFrequency: 'hourly', priority: 0.9 },
@@ -78,19 +80,24 @@ export default async function sitemap() {
   let articlePages = [];
   try {
     const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
+    const editorialSource = await readEditorialSourceForIndexing(supabase);
+    const query = (columns) => supabase
       .from('articles')
-      .select('slug, published_at, language')
+      .select(columns)
       .or('editorial_status.eq.published,editorial_status.is.null')
       .order('created_at', { ascending: false })
       .limit(2000);
+    let { data, error } = await query('slug, published_at, language, source, source_type, licence_reference');
+    if (error && /source_type|licence_reference/i.test(error.message || '')) {
+      ({ data, error } = await query('slug, published_at, language, source'));
+    }
 
     if (error) {
       console.error('[sitemap] article query failed:', error.message);
     }
 
     articlePages = (data || [])
-      .filter(row => row.slug)
+      .filter(row => row.slug && isIndexable(row, editorialSource))
       .map(row => ({
         url: `${SITE_URL}/article/${row.slug}`,
         lastModified: row.published_at ? new Date(row.published_at) : new Date(),

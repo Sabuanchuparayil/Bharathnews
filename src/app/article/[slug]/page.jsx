@@ -1,28 +1,44 @@
 import Article from '@/views/Article';
-import { getArticleBySlugServer } from '@/services/articles-server';
+import ArticleDates from '@/components/ArticleDates';
+import UnpublishedStory from '@/views/UnpublishedStory';
+import { getArticleBySlugAdmin } from '@/services/articles-server';
+import { readEditorialSourceForIndexing, robotsForArticle } from '@/lib/indexing';
+import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { siteMetadata, articleJsonLd, breadcrumbJsonLd, safeJsonLd, articleLanguageAlternates, articleOgImageUrl } from '@/lib/metadata';
+import { articleModifiedIso, articlePublishedIso } from '@/utils/articleDates';
 import { notFound } from 'next/navigation';
 import { CATEGORY_ROUTES } from '@/config/category-taxonomy';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params }) {
+export async function generateMetadata({ params, searchParams }) {
   const { slug } = await params;
-  const article = await getArticleBySlugServer(slug);
+  const query = await searchParams;
+  const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
+  const raw = await getArticleBySlugAdmin(slug);
+  if (!raw) return { title: 'Article not found' };
+  if (raw.editorialStatus === 'unpublished') {
+    return {
+      title: 'Story removed | The Bharath News',
+      robots: { index: false, follow: true },
+    };
+  }
+  const article = raw.editorialStatus === 'published' || !raw.editorialStatus ? raw : null;
   if (!article) return { title: 'Article not found' };
 
-  const publishedTime = article.publishedAt?.seconds
-    ? new Date(article.publishedAt.seconds * 1000).toISOString()
-    : undefined;
-  const modifiedTime = article.updatedAt?.seconds
-    ? new Date(article.updatedAt.seconds * 1000).toISOString()
-    : publishedTime;
+  const publishedTime = articlePublishedIso(article) || undefined;
+  const modifiedTime = articleModifiedIso(article) || publishedTime;
+  const metadataPath = viewLang === 'ml' ? `/article/${slug}?lang=ml` : `/article/${slug}`;
 
-  return {
+  const supabase = getSupabaseAdmin();
+  const editorialSource = await readEditorialSourceForIndexing(supabase);
+  const robots = robotsForArticle(article, editorialSource);
+
+  const meta = {
     ...siteMetadata({
       title: article.seo?.metaTitle || article.title,
       description: article.seo?.metaDescription || article.summary,
-      path: `/article/${slug}`,
+      path: metadataPath,
       image: articleOgImageUrl({
         title: article.seo?.metaTitle || article.title,
         category: article.category,
@@ -33,17 +49,27 @@ export async function generateMetadata({ params }) {
       keywords: article.tags,
       publishedTime,
       modifiedTime,
+      section: CATEGORY_ROUTES[(article.category || '').toLowerCase()]?.title || article.category || 'News',
     }),
     alternates: articleLanguageAlternates(slug, article.language || 'en', article.translations),
   };
+  if (robots) meta.robots = robots;
+  return meta;
 }
 
-export default async function ArticlePage({ params }) {
+export default async function ArticlePage({ params, searchParams }) {
   const { slug } = await params;
-  const article = await getArticleBySlugServer(slug);
+  const query = await searchParams;
+  const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
+  const raw = await getArticleBySlugAdmin(slug);
+  if (!raw) notFound();
+  if (raw.editorialStatus === 'unpublished') {
+    return <UnpublishedStory article={raw} />;
+  }
+  const article = raw.editorialStatus === 'published' || !raw.editorialStatus ? raw : null;
   if (!article) notFound();
 
-  const jsonLd = articleJsonLd(article);
+  const jsonLd = articleJsonLd(article, { viewLang });
   const categoryKey = (article.category || '').toLowerCase();
   const categoryRoute = CATEGORY_ROUTES[categoryKey];
   const breadcrumb = breadcrumbJsonLd([
@@ -61,7 +87,7 @@ export default async function ArticlePage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd([jsonLd, breadcrumb]) }}
       />
-      <Article slug={slug} initialArticle={article} />
+      <Article slug={slug} initialArticle={article} publishedDates={<ArticleDates article={article} />} viewLang={viewLang} />
     </>
   );
 }

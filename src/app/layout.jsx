@@ -1,6 +1,7 @@
 import './globals.css';
 import Providers from './providers';
 import Script from 'next/script';
+import { headers } from 'next/headers';
 import YandexMetrika from '@/components/YandexMetrika';
 import { Amaranth, Manjari, JetBrains_Mono } from 'next/font/google';
 import { safeJsonLd } from '@/lib/metadata';
@@ -232,6 +233,8 @@ async function loadPublicSettings() {
 }
 
 export default async function RootLayout({ children }) {
+  const headerStore = await headers();
+  const htmlLang = headerStore.get('x-site-lang') === 'ml' ? 'ml' : 'en';
   const settings = await loadPublicSettings();
   const organizationLd = {
     ...organizationJsonLd,
@@ -239,7 +242,7 @@ export default async function RootLayout({ children }) {
     sameAs: organizationSameAs(settings),
   };
   return (
-    <html lang="en" suppressHydrationWarning className={`${amaranth.variable} ${manjari.variable} ${jetbrainsMono.variable}`}>
+    <html lang={htmlLang} suppressHydrationWarning className={`${amaranth.variable} ${manjari.variable} ${jetbrainsMono.variable}`}>
       <head>
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
         <meta name="mobile-web-app-capable" content="yes" />

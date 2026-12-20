@@ -18,6 +18,7 @@ export async function GET(_request, { params }) {
     .from('articles')
     .select('id, slug, full_content, source_url, summary')
     .eq('slug', decoded)
+    .or('editorial_status.eq.published,editorial_status.is.null')
     .maybeSingle();
 
   if (error || !article) {

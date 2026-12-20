@@ -86,8 +86,38 @@ function legacyRedirectPath(pathname) {
   return null;
 }
 
+const TRACKING_PARAM_PREFIX = 'utm_';
+
+function shouldStripTrackingParams(name) {
+  if (!name) return false;
+  if (name.startsWith(TRACKING_PARAM_PREFIX)) return true;
+  return name === 'fbclid' || name === 'gclid' || name === 'mc_cid' || name === 'mc_eid';
+}
+
 export async function middleware(request) {
   const host = request.headers.get('host')?.split(':')[0]?.toLowerCase();
+  const isLocal = !host || host === 'localhost' || host.startsWith('127.') || host.startsWith('192.168.');
+
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  if (!isLocal && forwardedProto === 'http') {
+    const url = request.nextUrl.clone();
+    url.protocol = 'https:';
+    return NextResponse.redirect(url, 301);
+  }
+
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    let stripped = false;
+    const url = request.nextUrl.clone();
+    for (const key of [...url.searchParams.keys()]) {
+      if (shouldStripTrackingParams(key)) {
+        url.searchParams.delete(key);
+        stripped = true;
+      }
+    }
+    if (stripped) {
+      return NextResponse.redirect(url, 301);
+    }
+  }
 
   if (host === SITE_APEX_HOST) {
     const url = request.nextUrl.clone();
@@ -133,7 +163,9 @@ export async function middleware(request) {
   const verified = request.cookies.get('bn_verified')?.value === '1';
   const profileReady = request.cookies.get('bn_profile')?.value === '1';
 
-  const response = NextResponse.next();
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-site-lang', request.nextUrl.searchParams.get('lang') === 'ml' ? 'ml' : 'en');
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('X-Content-Type-Options', 'nosniff');
 
   if (pathname === '/desk' || pathname.startsWith('/desk/')) {
