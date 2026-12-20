@@ -19,9 +19,28 @@ const TABS = [
   { id: 'assigned', label: 'Assigned to me' },
   { id: 'unassigned', label: 'Unassigned' },
   { id: 'mine', label: 'My drafts' },
+  { id: 'scheduled', label: 'Scheduled' },
   { id: 'published', label: 'Published' },
+  { id: 'held_sensitive', label: 'Held (sensitive)' },
   { id: 'rejected', label: 'Rejected' },
 ];
+
+function arrivedIso(article) {
+  if (article?._createdAtIso) return article._createdAtIso;
+  const seconds = article?.createdAt?.seconds;
+  return seconds ? new Date(seconds * 1000).toISOString() : '';
+}
+
+/** A datetime-local value entered as Asia/Dubai time (UTC+4, no daylight saving). */
+function dubaiInputToIso(value) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value || '')) return '';
+  const when = new Date(`${value}:00+04:00`);
+  return Number.isNaN(when.getTime()) ? '' : when.toISOString();
+}
+
+function dubaiLabel(iso) {
+  return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' });
+}
 
 const DeskReview = () => {
   const { user, caps } = useAuth();
@@ -29,6 +48,7 @@ const DeskReview = () => {
   const canPublish = capsAllow(caps, 'publish');
   const canAssign = capsAllow(caps, 'assign');
   const canCorrect = capsAllow(caps, 'correct');
+  const canAdmin = capsAllow(caps, 'admin');
   const [tab, setTab] = useState('queue');
   const [articles, setArticles] = useState([]);
   const [hasMore, setHasMore] = useState(false);
@@ -48,13 +68,21 @@ const DeskReview = () => {
   const [bulkNote, setBulkNote] = useState('');
   const [bulkConfirm, setBulkConfirm] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkAssignee, setBulkAssignee] = useState('');
+  const [arrivedAfter, setArrivedAfter] = useState('');
+  const [arrivedBefore, setArrivedBefore] = useState('');
+  const bulkKey = useRef('');
 
   const load = useCallback(async (offset = 0) => {
     if (!offset) setLoading(true);
     const view = ['queue', 'mine', 'assigned', 'unassigned'].includes(tab) ? tab : null;
-    const path = view
-      ? `/api/desk/articles?view=${view}&offset=${offset}`
-      : `/api/desk/articles?status=${tab}&offset=${offset}`;
+    const params = new URLSearchParams(view ? { view } : { status: tab });
+    params.set('offset', String(offset));
+    const since = dubaiInputToIso(arrivedAfter);
+    const until = dubaiInputToIso(arrivedBefore);
+    if (since) params.set('since', since);
+    if (until) params.set('until', until);
+    const path = `/api/desk/articles?${params.toString()}`;
     try {
       const data = await deskFetch(path);
       const rows = tab === 'mine'
@@ -71,7 +99,7 @@ const DeskReview = () => {
     } finally {
       if (!offset) setLoading(false);
     }
-  }, [tab]);
+  }, [tab, arrivedAfter, arrivedBefore]);
 
   useEffect(() => {
     deskFetch('/api/desk/staff?all=0')
@@ -100,7 +128,12 @@ const DeskReview = () => {
   };
 
   const selectedArticles = articles.filter(article => selected.includes(article.id));
-  const selectedDates = selectedArticles.map(article => article.createdAt).filter(Boolean).sort();
+  const selectedDates = selectedArticles.map(arrivedIso).filter(Boolean).sort();
+
+  const askBulk = (action) => {
+    bulkKey.current = crypto.randomUUID();
+    setBulkConfirm(action);
+  };
 
   const runBulk = async (action) => {
     const note = bulkNote.trim();
@@ -108,15 +141,26 @@ const DeskReview = () => {
       toast.error('Add a short note for every selected story.');
       return;
     }
+    if (action === 'assign' && !bulkAssignee) {
+      toast.error('Choose who to assign the selected stories to.');
+      return;
+    }
     setBulkBusy(true);
     try {
       const data = await deskFetch('/api/desk/articles/bulk', {
         method: 'POST',
-        body: JSON.stringify({ action, ids: selected, notes: note }),
+        body: JSON.stringify({
+          action,
+          ids: selected,
+          notes: note,
+          assignTo: action === 'assign' ? bulkAssignee : undefined,
+          idempotencyKey: bulkKey.current,
+        }),
       });
       const failed = data.failed || 0;
-      if (failed) toast.error(`${failed} of ${selected.length} stories could not be updated.`);
-      else toast.success(action === 'reject' ? `Rejected ${selected.length} stories.` : action === 'restore' ? `Restored ${selected.length} stories.` : `Updated ${selected.length} stories.`);
+      if (data.replayed) toast.info('That batch already ran.');
+      else if (failed) toast.error(`${failed} of ${selected.length} stories could not be updated.`);
+      else toast.success(action === 'reject' ? `Rejected ${selected.length} stories.` : action === 'restore' ? `Restored ${selected.length} stories.` : action === 'assign' ? `Assigned ${selected.length} stories.` : `Updated ${selected.length} stories.`);
       setBulkNote('');
       setBulkConfirm('');
       await load();
@@ -300,6 +344,19 @@ const DeskReview = () => {
           </button>
         ))}
       </div>
+      <div className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+        <label className="block">
+          <span className="font-medium">Arrived after (Dubai time)</span>
+          <input type="datetime-local" value={arrivedAfter} onChange={event => setArrivedAfter(event.target.value)} className="mt-1 block rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2" />
+        </label>
+        <label className="block">
+          <span className="font-medium">Arrived before (Dubai time)</span>
+          <input type="datetime-local" value={arrivedBefore} onChange={event => setArrivedBefore(event.target.value)} className="mt-1 block rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2" />
+        </label>
+        {(arrivedAfter || arrivedBefore) && (
+          <button type="button" onClick={() => { setArrivedAfter(''); setArrivedBefore(''); }} className="px-3 py-2 rounded-xl border border-stone-200 dark:border-white/10">Clear dates</button>
+        )}
+      </div>
       {loadError && <p className="mb-4 text-sm text-red-600">{loadError}</p>}
       {canPublish && tab !== 'published' && articles.length > 0 && (
         <div className="mb-4 rounded-2xl border border-stone-200 dark:border-white/10 p-4 space-y-3">
@@ -324,19 +381,34 @@ const DeskReview = () => {
               {!bulkConfirm ? (
                 <div className="flex flex-wrap gap-2">
                   {tab === 'rejected' ? (
-                    <button type="button" onClick={() => setBulkConfirm('restore')} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white">Restore selected</button>
+                    <button type="button" onClick={() => askBulk('restore')} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white">Restore selected</button>
                   ) : (
                     <>
-                      <button type="button" onClick={() => setBulkConfirm('reject')} className="px-4 py-2 bg-red-700 text-white rounded-xl text-sm">Reject selected</button>
-                      <button type="button" onClick={() => setBulkConfirm('needs_revision')} className="px-4 py-2 bg-amber-600 text-white rounded-xl text-sm">Request changes</button>
+                      <button type="button" onClick={() => askBulk('reject')} className="px-4 py-2 bg-red-700 text-white rounded-xl text-sm">Reject selected</button>
+                      <button type="button" onClick={() => askBulk('needs_revision')} className="px-4 py-2 bg-amber-600 text-white rounded-xl text-sm">Request changes</button>
+                      {canAssign && (
+                        <span className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={bulkAssignee}
+                            onChange={event => setBulkAssignee(event.target.value)}
+                            className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2 text-sm"
+                          >
+                            <option value="">Assign to…</option>
+                            {editors.map(editor => (
+                              <option key={editor.userId} value={editor.userId}>{editor.displayName}</option>
+                            ))}
+                          </select>
+                          <button type="button" onClick={() => askBulk('assign')} disabled={!bulkAssignee} className="px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10 disabled:opacity-50">Assign selected</button>
+                        </span>
+                      )}
                     </>
                   )}
                 </div>
               ) : (
                 <div className="space-y-2">
                   <p className="text-sm">
-                    {bulkConfirm === 'restore' ? 'Restore' : bulkConfirm === 'needs_revision' ? 'Request changes on' : 'Reject'} {selected.length} {selected.length === 1 ? 'story' : 'stories'}?
-                    {selectedDates[0] ? ` Oldest ${new Date(selectedDates[0]).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })}. Newest ${new Date(selectedDates[selectedDates.length - 1]).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })}.` : ''}
+                    {bulkConfirm === 'restore' ? 'Restore' : bulkConfirm === 'needs_revision' ? 'Request changes on' : bulkConfirm === 'assign' ? 'Assign' : 'Reject'} {selected.length} {selected.length === 1 ? 'story' : 'stories'}?
+                    {selectedDates[0] ? ` Oldest arrived ${dubaiLabel(selectedDates[0])}. Newest ${dubaiLabel(selectedDates[selectedDates.length - 1])} (Dubai time).` : ''}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={bulkBusy} onClick={() => runBulk(bulkConfirm)} className="px-4 py-2 rounded-xl text-sm bg-red-700 text-white disabled:opacity-50">
@@ -484,6 +556,12 @@ const DeskReview = () => {
                     )}
                     {canPublish && article.editorialStatus === 'rejected' && (
                       <button type="button" onClick={() => act(article.id, 'restore')} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white">Restore to queue</button>
+                    )}
+                    {canPublish && !['published', 'rejected', 'held_sensitive'].includes(article.editorialStatus) && (
+                      <button type="button" onClick={() => act(article.id, 'hold_sensitive')} className="px-4 py-2 rounded-xl text-sm border border-amber-500 text-amber-800 dark:text-amber-200">Hold for Sabu</button>
+                    )}
+                    {canAdmin && article.editorialStatus === 'held_sensitive' && (
+                      <button type="button" onClick={() => act(article.id, 'release_hold')} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white">Release to queue</button>
                     )}
                     {!canPublish && article.editorialStatus !== 'rejected' && (
                       <p className="text-sm text-gray-500">Rejecting and publishing are limited to editors.</p>

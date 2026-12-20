@@ -5,6 +5,7 @@ import { onArticlePublished } from '@/lib/on-article-published';
 import { resolveStaffAuthor } from '@/lib/staff-profiles';
 import { SOURCE_CATEGORY_IDS } from '@/config/category-taxonomy';
 import { readSiteSettings } from '@/lib/site-settings';
+import { revalidatePath } from 'next/cache';
 import { recordAudit, snapshotArticle } from '@/lib/audit-log';
 import { findOpenImage } from '@/lib/open-images';
 import { publicationLanguage, withAutomaticPartner } from '@/lib/english-draft';
@@ -14,7 +15,8 @@ const OPTIONAL_COLUMNS = [
   'is_ai_assisted', 'editor_notes', 'revision_count', 'scheduled_at', 'submitted_by',
   'image_credit', 'author_photo_url', 'author_title',
   'assigned_to', 'assigned_at', 'correction_note', 'unpublished_at', 'skip_english',
-  'skip_malayalam', 'categories',
+  'skip_malayalam', 'categories', 'source_type', 'licence_reference',
+  'image_alt', 'image_caption', 'image_source_url', 'image_licence', 'image_kind', 'corrected_at', 'featured',
 ];
 
 const CATEGORIES = new Set(SOURCE_CATEGORY_IDS);
@@ -41,6 +43,31 @@ function badRequest(message) {
   const err = new Error(message);
   err.status = 400;
   return err;
+}
+
+function refreshPublicPages() {
+  try {
+    for (const path of ['/', '/gcc', '/sitemap.xml', '/sitemap-news-en.xml', '/sitemap-news-ml.xml']) {
+      revalidatePath(path);
+    }
+  } catch (err) {
+    console.error('[editorial] revalidate failed:', err?.message || err);
+  }
+}
+
+function assertPublishImage(article) {
+  const url = cleanText(article.image_url ?? article.imageUrl, 500);
+  const credit = cleanText(article.image_credit ?? article.imageCredit, 180);
+  const alt = cleanText(article.image_alt ?? article.imageAlt, 200);
+  const title = cleanText(article.title, 200);
+  if (!url || !/^https?:\/\//i.test(url)) {
+    throw badRequest('Add a cover image with credit and alt text before publishing.');
+  }
+  if (credit.length < 4) throw badRequest('Add an image credit line before publishing.');
+  if (alt.length < 8) throw badRequest('Add descriptive alt text for the cover image.');
+  if (alt.toLowerCase() === title.toLowerCase()) {
+    throw badRequest('Alt text must describe the photo, not repeat the headline.');
+  }
 }
 
 /** Checked on every publish: the board member signs it off and confirms the category. */
@@ -185,6 +212,12 @@ export function validateEditorialInput(body, { partial = false, languages = null
   const authorTitle = cleanText(body.authorTitle || body.author_title, 80);
   const imageUrl = cleanText(body.imageUrl, 500);
   const imageCredit = cleanText(body.imageCredit, 180);
+  const imageAlt = cleanText(body.imageAlt || body.image_alt, 200);
+  const imageCaption = cleanText(body.imageCaption || body.image_caption, 280);
+  const imageSourceUrl = cleanText(body.imageSourceUrl || body.image_source_url, 500);
+  const imageLicence = cleanText(body.imageLicence || body.image_licence, 120);
+  const imageKind = body.imageKind === 'illustrative' || body.image_kind === 'illustrative' ? 'illustrative' : 'file_photo';
+  const featured = typeof body.featured === 'boolean' ? body.featured : null;
   const other = body.translation && typeof body.translation === 'object' ? body.translation : null;
 
   if (!partial || body.title !== undefined) {
@@ -245,6 +278,12 @@ export function validateEditorialInput(body, { partial = false, languages = null
       authorTitle,
       imageUrl,
       imageCredit,
+      imageAlt,
+      imageCaption,
+      imageSourceUrl,
+      imageLicence,
+      imageKind,
+      ...(featured === null ? {} : { featured }),
       skipEnglish: body && Object.prototype.hasOwnProperty.call(body, 'skipEnglish')
         ? body.skipEnglish === true && language !== 'en'
         : null,
@@ -392,6 +431,12 @@ export async function createEditorialArticle(input, editor, { publishNow = false
   let category = categories[0];
   if (publishNow) {
     if (!publishing) throw badRequest('Choose the editorial board member and confirm the category before publishing.');
+    assertPublishImage({
+      ...resolved,
+      image_url: resolved.imageUrl || '',
+      image_credit: resolved.imageCredit || '',
+      image_alt: resolved.imageAlt || '',
+    });
     assertBilingual({ ...resolved, translations, ...flags }, languages);
     byline = await resolveBoardMember(supabase, publishing.publisherSlug);
     categories = publishing.categories?.length ? publishing.categories : [publishing.category];
@@ -429,15 +474,24 @@ export async function createEditorialArticle(input, editor, { publishNow = false
     full_content: resolved.fullContent,
     image_url: imageUrl,
     image_credit: imageCredit,
+    image_alt: resolved.imageAlt || '',
+    image_caption: resolved.imageCaption || '',
+    image_source_url: resolved.imageSourceUrl || '',
+    image_licence: resolved.imageLicence || '',
+    image_kind: resolved.imageKind || 'file_photo',
     skip_english: flags.skipEnglish,
     skip_malayalam: flags.skipMalayalam,
     category,
     categories,
     source,
+    source_type: 'original',
+    featured: resolved.featured === true,
     ...byline,
     language: resolved.language,
     topics: resolved.tags,
-    editorial_status: publishNow ? 'published' : 'draft',
+    editorial_status: publishNow
+      ? 'published'
+      : (resolved.scheduledAt && new Date(resolved.scheduledAt).getTime() > Date.now() ? 'scheduled' : 'draft'),
     published_at: publishNow ? now : null,
     is_citizen_content: false,
     is_ai_assisted: false,
@@ -485,8 +539,15 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
   }
 
   const resolved = await withResolvedStaffAuthor(input);
-  const slug = resolved.title ? await uniqueSlug(supabase, resolved.title, id) : existing.slug;
+  const slug = allowPublished || !resolved.title ? existing.slug : await uniqueSlug(supabase, resolved.title, id);
   const language = resolved.language || existing.language;
+  const futureSchedule = Boolean(resolved.scheduledAt) && new Date(resolved.scheduledAt).getTime() > Date.now();
+  let nextStatus = existing.editorial_status;
+  if (!allowPublished) {
+    if (futureSchedule && ['draft', 'scheduled', 'needs_revision'].includes(existing.editorial_status)) nextStatus = 'scheduled';
+    else if (!futureSchedule && existing.editorial_status === 'scheduled') nextStatus = 'draft';
+  }
+  const correctionNote = allowPublished ? (cleanText(input.correctionNote, 500) || existing.correction_note || '') : '';
   const flags = resolveSkipFlags({ ...resolved, language }, resolved, existing);
   const translations = await withAutomaticPartner({
     language,
@@ -506,6 +567,12 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
     full_content: resolved.fullContent,
     image_url: resolved.imageUrl || '',
     image_credit: resolved.imageCredit || '',
+    image_alt: resolved.imageAlt || '',
+    image_caption: resolved.imageCaption || '',
+    image_source_url: resolved.imageSourceUrl || '',
+    image_licence: resolved.imageLicence || '',
+    image_kind: resolved.imageKind || 'file_photo',
+    ...(typeof input.featured === 'boolean' ? { featured: input.featured } : {}),
     skip_english: flags.skipEnglish,
     skip_malayalam: flags.skipMalayalam,
     category: resolved.category,
@@ -517,25 +584,28 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
     language: resolved.language,
     topics: resolved.tags,
     is_ai_assisted: false,
-    scheduled_at: resolved.scheduledAt,
+    scheduled_at: allowPublished ? existing.scheduled_at : resolved.scheduledAt,
     translations,
     revision_count: (existing.revision_count || 0) + 1,
-    ...(allowPublished ? { correction_note: cleanText(input.correctionNote, 500) || existing.correction_note || '' } : {}),
+    ...(nextStatus !== existing.editorial_status ? { editorial_status: nextStatus } : {}),
+    ...(allowPublished ? { correction_note: correctionNote, corrected_at: new Date().toISOString() } : {}),
   }, id);
   const article = rowToApp(data);
   if (allowPublished) {
+    refreshPublicPages();
     await recordAudit({
       actorId,
       action: 'correct',
       entityType: 'article',
       entityId: id,
       summary: article.title,
+      detail: { notes: correctionNote, slug: article.slug },
     }, supabase);
   }
   return article;
 }
 
-const DESK_STATUSES = ['draft', 'needs_revision', 'published', 'rejected', 'unpublished'];
+const DESK_STATUSES = ['draft', 'needs_revision', 'scheduled', 'held_sensitive', 'published', 'rejected', 'unpublished'];
 const DESK_LIST_COLUMNS = [
   'id', 'title', 'slug', 'summary', 'author', 'author_slug', 'language', 'category',
   'categories', 'editorial_status', 'image_url', 'assigned_to', 'created_at',
@@ -548,7 +618,7 @@ const DESK_LIST_OPTIONAL = [
 ];
 
 function statusesForList(status) {
-  if (status === 'queue') return ['draft', 'needs_revision'];
+  if (status === 'queue') return ['draft', 'needs_revision', 'scheduled'];
   if (!status || status === 'all') return DESK_STATUSES;
   return [status];
 }
@@ -565,7 +635,18 @@ async function selectDeskList(makeQuery) {
   throw new Error('Could not load the desk.');
 }
 
-export async function listEditorialArticles({ status = 'draft', mine = null, assignedTo = null, unassigned = false, limit = 40, offset = 0 } = {}) {
+export async function listEditorialArticles({
+  status = 'draft',
+  mine = null,
+  assignedTo = null,
+  unassigned = false,
+  limit = 40,
+  offset = 0,
+  since = null,
+  until = null,
+  language = null,
+  category = null,
+} = {}) {
   const { supabase, source, pageSize } = await newsroomContext();
   const size = Math.min(Math.max(limit || pageSize, 1), 100);
   const start = Math.max(offset || 0, 0);
@@ -580,6 +661,10 @@ export async function listEditorialArticles({ status = 'draft', mine = null, ass
     if (mine) query = query.eq('submitted_by', mine);
     if (assignedTo) query = query.eq('assigned_to', assignedTo);
     if (unassigned) query = query.is('assigned_to', null);
+    if (since) query = query.gte('created_at', since);
+    if (until) query = query.lt('created_at', until);
+    if (language) query = query.eq('language', language);
+    if (category) query = query.eq('category', category);
     return query;
   });
   return rowsToApp(rows);
@@ -783,6 +868,7 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
 
   if (action === 'publish') {
     if (!publishing) throw badRequest('Choose the editorial board member and confirm the category before publishing.');
+    assertPublishImage(existing);
     const flags = resolveSkipFlags(existing, publishing, existing);
     const translations = await withAutomaticPartner({
       language: existing.language,
@@ -811,6 +897,7 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
       translations: markTranslationsReviewed(translations, languages, flags),
       editorial_status: 'published',
       published_at: existing.published_at || now,
+      source_type: 'original',
     };
   } else if (action === 'needs_revision') {
     patch = { ...patch, editorial_status: 'needs_revision', revision_count: (existing.revision_count || 0) + 1 };
@@ -824,12 +911,24 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
     patch = { ...patch, editorial_status: 'draft' };
   } else if (action === 'unpublish') {
     if (existing.editorial_status !== 'published') throw badRequest('Only a published story can be unpublished.');
-    patch = { ...patch, editorial_status: 'unpublished', unpublished_at: now };
+    const readerNote = cleanText(correctionNote || notes, 500);
+    patch = {
+      ...patch,
+      editorial_status: 'unpublished',
+      unpublished_at: now,
+      ...(readerNote.length >= 8 ? { correction_note: readerNote } : {}),
+    };
   } else if (action === 'correct') {
     if (existing.editorial_status !== 'published') throw badRequest('Corrections are for published stories.');
     const note = cleanText(correctionNote || notes, 500);
     if (note.length < 8) throw badRequest('Add a correction note readers can see.');
-    patch = { ...patch, correction_note: note };
+    patch = { ...patch, correction_note: note, corrected_at: now };
+  } else if (action === 'hold_sensitive') {
+    if (existing.editorial_status === 'published') throw badRequest('Unpublish a live story before moving it to the sensitive hold.');
+    patch = { ...patch, editorial_status: 'held_sensitive', editor_notes: cleanText(notes, 1000) };
+  } else if (action === 'release_hold') {
+    if (existing.editorial_status !== 'held_sensitive') throw badRequest('This story is not on the sensitive hold list.');
+    patch = { ...patch, editorial_status: 'draft' };
   } else {
     const err = new Error('Unknown review action.');
     err.status = 400;
@@ -840,30 +939,66 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
   const saved = await writeRow(supabase, 'update', patch, id);
   const article = rowToApp(saved);
   if (action === 'publish') await onArticlePublished({ ...article, editorialStatus: 'published' });
+  if (['publish', 'unpublish', 'correct'].includes(action)) refreshPublicPages();
+  const detail = batchId ? { batchId, notes: cleanText(notes, 1000) } : {};
+  if (action === 'correct') Object.assign(detail, { notes: patch.correction_note, slug: article.slug });
   await recordAudit({
     actorId,
     action,
     entityType: 'article',
     entityId: id,
     summary: article.title,
-    detail: batchId ? { batchId, notes: cleanText(notes, 1000) } : {},
+    detail,
   }, supabase);
   return article;
 }
 
-export async function bulkReviewArticles(ids, { action, notes, actorId = null }) {
+export async function bulkReviewArticles(ids, {
+  action,
+  notes,
+  actorId = null,
+  publishing = null,
+  assignTo = null,
+  idempotencyKey = '',
+}) {
   const unique = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id || '').trim()).filter(Boolean))];
   if (!unique.length) throw badRequest('Select at least one story.');
   if (unique.length > 40) throw badRequest('Select 40 stories or fewer at a time.');
-  if (!['reject', 'restore', 'needs_revision'].includes(action)) throw badRequest('That bulk action is not available.');
+  if (!['reject', 'restore', 'needs_revision', 'publish', 'assign'].includes(action)) {
+    throw badRequest('That bulk action is not available.');
+  }
   if ((action === 'reject' || action === 'needs_revision') && cleanText(notes, 1000).length < 8) {
     throw badRequest('Add a short note for every selected story.');
   }
-  const batchId = crypto.randomUUID();
+  if (action === 'publish' && !publishing) {
+    throw badRequest('Choose the editorial board member and category before bulk publish.');
+  }
+  const key = /^[0-9a-f-]{36}$/i.test(String(idempotencyKey || '')) ? String(idempotencyKey).toLowerCase() : '';
+  if (key) {
+    const { data: prior } = await getSupabaseAdmin()
+      .from('audit_events')
+      .select('id')
+      .contains('detail', { batchId: key })
+      .limit(1);
+    if (prior?.length) return { batchId: key, results: [], failed: 0, replayed: true };
+  }
+  const batchId = key || crypto.randomUUID();
   const results = [];
   for (const id of unique) {
     try {
-      const article = await reviewEditorialArticle(id, { action, notes, actorId, batchId });
+      let article;
+      if (action === 'assign') {
+        article = await assignArticle(id, assignTo || null, { actorId, batchId });
+        if (!article) throw badRequest('Could not assign this story.');
+      } else {
+        article = await reviewEditorialArticle(id, {
+          action,
+          notes,
+          actorId,
+          batchId,
+          publishing: action === 'publish' ? publishing : null,
+        });
+      }
       results.push({ id, ok: true, title: article.title, status: article.editorialStatus });
     } catch (err) {
       results.push({ id, ok: false, error: err.message || 'Could not update this story.' });
@@ -879,7 +1014,7 @@ export async function publishDueDrafts() {
     .from('articles')
     .select('*')
     .eq('source', source)
-    .eq('editorial_status', 'draft')
+    .in('editorial_status', ['draft', 'scheduled'])
     .lte('scheduled_at', now)
     .limit(20);
   if (error) {
@@ -924,15 +1059,23 @@ export async function publishDueDrafts() {
       skipped.push({ id: row.id, title: row.title, reason: 'The byline is not an active editorial board member.' });
       continue;
     }
+    try {
+      assertPublishImage(row);
+    } catch (err) {
+      skipped.push({ id: row.id, title: row.title, reason: err.message });
+      continue;
+    }
     const saved = await writeRow(supabase, 'update', {
       ...byline,
       is_ai_assisted: false,
       translations: markTranslationsReviewed(translations, languages, flags),
       editorial_status: 'published',
       published_at: now,
+      source_type: 'original',
     }, row.id);
     const article = rowToApp(saved);
     await onArticlePublished({ ...article, editorialStatus: 'published' });
+    refreshPublicPages();
     await recordAudit({
       action: 'publish',
       entityType: 'article',
@@ -988,7 +1131,7 @@ export async function resolveAssignee(category) {
   return best;
 }
 
-export async function assignArticle(articleId, userId, { actorId = null } = {}) {
+export async function assignArticle(articleId, userId, { actorId = null, batchId = '' } = {}) {
   const supabase = getSupabaseAdmin();
   const now = userId ? new Date().toISOString() : null;
   const { data, error } = await supabase
@@ -1007,6 +1150,7 @@ export async function assignArticle(articleId, userId, { actorId = null } = {}) 
     entityType: 'article',
     entityId: articleId,
     summary: userId || 'unassigned',
+    detail: batchId ? { batchId } : {},
   }, supabase);
   return rowToApp(data);
 }
@@ -1015,7 +1159,7 @@ export async function editorialStats() {
   const { supabase, source } = await newsroomContext();
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const [queue, publishedWeek, ...recentBatches] = await Promise.all([
-    supabase.from('articles').select('id', { count: 'exact', head: true }).eq('source', source).in('editorial_status', ['draft', 'needs_revision']),
+    supabase.from('articles').select('id', { count: 'exact', head: true }).eq('source', source).in('editorial_status', statusesForList('queue')),
     supabase.from('articles').select('id', { count: 'exact', head: true }).eq('source', source).eq('editorial_status', 'published').gte('published_at', since),
     ...DESK_STATUSES.map(status => supabase.from('articles')
       .select('id, title, slug, author, editorial_status, language, published_at, created_at')

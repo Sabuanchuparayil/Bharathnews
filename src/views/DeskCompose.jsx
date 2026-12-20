@@ -30,6 +30,9 @@ const EMPTY = {
   tags: '',
   imageUrl: '',
   imageCredit: '',
+  imageAlt: '',
+  imageCaption: '',
+  featured: false,
   scheduledAt: '',
   skipEnglish: false,
   skipMalayalam: false,
@@ -38,12 +41,26 @@ const EMPTY = {
 
 const contentCategories = CATEGORIES.filter(item => item.id !== 'all');
 
-function toLocalInput(iso) {
+const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
+
+/** UTC instant to a datetime-local value in Asia/Dubai (UTC+4, no daylight saving). */
+function toDubaiInput(iso) {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
+  return new Date(date.getTime() + DUBAI_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+function dubaiInputToIso(value) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value || '')) return null;
+  const when = new Date(`${value}:00+04:00`);
+  return Number.isNaN(when.getTime()) ? null : when.toISOString();
+}
+
+function istLabel(value) {
+  const iso = dubaiInputToIso(value);
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 }
 
 const DeskCompose = () => {
@@ -117,7 +134,13 @@ const DeskCompose = () => {
           tags: (article.topics || []).join(', '),
           imageUrl: article.imageUrl && !isStoredPlaceholderImage(article.imageUrl) ? article.imageUrl : '',
           imageCredit: article.imageCredit || '',
-          scheduledAt: toLocalInput(article._scheduledAtIso),
+          imageAlt: article.imageAlt || '',
+          imageCaption: article.imageCaption || '',
+          imageSourceUrl: article.imageSourceUrl || '',
+          imageLicence: article.imageLicence || '',
+          imageKind: article.imageKind || 'file_photo',
+          scheduledAt: toDubaiInput(article._scheduledAtIso),
+          featured: article.featured === true,
           skipEnglish: article.skipEnglish === true && language !== 'en',
           skipMalayalam: article.skipMalayalam === true && language !== 'ml',
           versions,
@@ -151,9 +174,15 @@ const DeskCompose = () => {
       tags: form.tags,
       imageUrl: form.imageUrl,
       imageCredit: form.imageCredit,
+      imageAlt: form.imageAlt,
+      imageCaption: form.imageCaption,
+      imageSourceUrl: form.imageSourceUrl,
+      imageLicence: form.imageLicence,
+      imageKind: form.imageKind,
       skipEnglish,
       skipMalayalam,
-      scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null,
+      scheduledAt: dubaiInputToIso(form.scheduledAt),
+      featured: form.featured === true,
       publishNow,
       translations,
     };
@@ -509,14 +538,30 @@ const DeskCompose = () => {
               imageCredit={form.imageCredit}
               onChange={next => setForm(prev => ({ ...prev, ...next }))}
             />
+            <label className="block text-sm font-medium">
+              Image alt text (required to publish)
+              <input
+                value={form.imageAlt}
+                onChange={e => set('imageAlt', e.target.value)}
+                placeholder="Describe what is in the photo"
+                className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm"
+              />
+            </label>
           </div>
           <label className="block text-sm font-medium">
             Tags
             <input value={form.tags} onChange={e => set('tags', e.target.value)} placeholder="gulf, kerala, gold" className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm" />
           </label>
           <label className="block text-sm font-medium">
-            Schedule, optional
+            Schedule in Dubai time (GST), optional
             <input type="datetime-local" value={form.scheduledAt} onChange={e => set('scheduledAt', e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm" />
+            {form.scheduledAt && istLabel(form.scheduledAt) && (
+              <span className="block mt-1 text-xs font-normal text-gray-500">India time: {istLabel(form.scheduledAt)} IST</span>
+            )}
+          </label>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={form.featured === true} onChange={e => set('featured', e.target.checked)} />
+            Feature this story at the top of the homepage and its section
           </label>
           {revisions.length > 0 && (
             <div className="rounded-2xl border border-stone-200 dark:border-white/10 p-4">

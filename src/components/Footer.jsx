@@ -89,7 +89,8 @@ const Footer = () => {
                 ['Editorial Team', '/team'],
                 ['Privacy', '/privacy'],
                 ['Terms', '/terms'],
-                ['Editorial Policy', '/editorial'],
+                ['Editorial Policy', '/editorial-policy'],
+                ['Corrections', '/corrections'],
                 ['Contact', '/contact'],
               ].map(([label, href]) => (
                 <li key={label}>

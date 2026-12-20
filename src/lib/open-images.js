@@ -193,6 +193,8 @@ async function searchCommons(q, page, pageSize, timeoutMs) {
         thumb,
         label: label.slice(0, 120),
         credit: commonsCredit(info.extmetadata?.Artist?.value, license),
+        sourceUrl: String(info.descriptionurl || '').startsWith('https://') ? info.descriptionurl : '',
+        license: plainText(license).slice(0, 60),
         provider: 'commons',
       };
     }).filter(Boolean);
@@ -231,6 +233,8 @@ async function requestOpenverse(q, page, pageSize, wide, timeoutMs = 8000) {
         thumb: photo.thumbnail || full,
         label: photo.title || 'Open photo',
         credit: creditFor(photo),
+        sourceUrl: String(photo.foreign_landing_url || '').startsWith('https://') ? photo.foreign_landing_url : '',
+        license: LICENSE_LABEL[photo.license] || String(photo.license || '').slice(0, 60),
         provider: 'openverse',
       };
     }).filter(Boolean);

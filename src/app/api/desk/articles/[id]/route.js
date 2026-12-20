@@ -82,7 +82,10 @@ export async function PATCH(request, { params }) {
       if (!article) return NextResponse.json({ error: 'Assignment columns not available. Run the migration.' }, { status: 500 });
       return NextResponse.json({ article });
     }
-    if (['publish', 'needs_revision', 'reject', 'restore'].includes(body.action) && !capsAllow(auth.caps, 'publish')) {
+    if (body.action === 'release_hold' && !capsAllow(auth.caps, 'admin')) {
+      return NextResponse.json({ error: 'Only an admin can release a sensitive hold.' }, { status: 403 });
+    }
+    if (['publish', 'needs_revision', 'reject', 'restore', 'hold_sensitive'].includes(body.action) && !capsAllow(auth.caps, 'publish')) {
       return NextResponse.json({ error: 'Review actions are limited to editors.' }, { status: 403 });
     }
     if ((body.action === 'unpublish' || body.action === 'correct') && !capsAllow(auth.caps, 'correct')) {

@@ -35,7 +35,19 @@ export async function GET(request) {
     const pageSize = settings.newsroom.reviewPageSize;
     const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10) || 0, 0);
     const status = view === 'mine' ? 'all' : (searchParams.get('status') || 'queue');
+    const isoParam = (name) => {
+      const raw = searchParams.get(name);
+      if (!raw) return null;
+      const when = new Date(raw);
+      return Number.isNaN(when.getTime()) ? null : when.toISOString();
+    };
+    const language = /^[a-z]{2}$/.test(searchParams.get('language') || '') ? searchParams.get('language') : null;
+    const category = /^[a-z0-9-]{1,40}$/.test(searchParams.get('category') || '') ? searchParams.get('category') : null;
     const articles = await listEditorialArticles({
+      since: isoParam('since'),
+      until: isoParam('until'),
+      language,
+      category,
       status: view === 'mine' ? 'all' : status,
       mine: view === 'mine' ? auth.uid : null,
       assignedTo: view === 'assigned' ? auth.uid : null,

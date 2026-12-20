@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyEditorialRequest } from '@/lib/editorial-auth';
 import { capsAllow } from '@/lib/access-roles';
-import { bulkReviewArticles } from '@/lib/editorial-articles';
+import { bulkReviewArticles, validatePublishInput } from '@/lib/editorial-articles';
 
 export const maxDuration = 60;
 
@@ -20,10 +20,19 @@ export async function POST(request) {
   }
 
   try {
+    let publishing = null;
+    if (body.action === 'publish') {
+      const checked = validatePublishInput(body);
+      if (checked.error) return NextResponse.json({ error: checked.error }, { status: 400 });
+      publishing = checked.value;
+    }
     const result = await bulkReviewArticles(body.ids, {
       action: body.action,
       notes: typeof body.notes === 'string' ? body.notes.slice(0, 1000) : '',
       actorId: auth.uid,
+      publishing,
+      assignTo: body.assignTo || null,
+      idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '',
     });
     return NextResponse.json(result);
   } catch (err) {

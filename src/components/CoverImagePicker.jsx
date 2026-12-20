@@ -54,7 +54,7 @@ const CoverImagePicker = ({ category, title, imageUrl, imageCredit, onChange }) 
         headers: { 'Content-Type': file.type },
       });
       if (!put.ok) throw new Error('Upload failed.');
-      onChange({ imageUrl: signed.publicUrl, imageCredit: '' });
+      onChange({ imageUrl: signed.publicUrl, imageCredit: '', imageAlt: '', imageSourceUrl: '', imageLicence: '' });
       toast.success('Cover image uploaded.');
     } catch (err) {
       toast.error(err.message || 'Upload failed.');
@@ -97,7 +97,14 @@ const CoverImagePicker = ({ category, title, imageUrl, imageCredit, onChange }) 
             <button
               key={image.url}
               type="button"
-              onClick={() => onChange({ imageUrl: image.url, imageCredit: image.credit || '' })}
+              onClick={() => onChange({
+                imageUrl: image.url,
+                imageCredit: image.credit || '',
+                imageAlt: '',
+                imageSourceUrl: image.sourceUrl || '',
+                imageLicence: image.license || '',
+                imageKind: 'file_photo',
+              })}
               className={`rounded-xl overflow-hidden border ${imageUrl === image.url ? 'border-brand-600 ring-2 ring-brand-600' : 'border-stone-200 dark:border-white/10'}`}
             >
               <img
@@ -136,6 +143,8 @@ const CoverImagePicker = ({ category, title, imageUrl, imageCredit, onChange }) 
               onChange({
                 imageUrl: nextUrl,
                 imageCredit: nextUrl.includes('unsplash.com') ? (imageCredit || 'Photo: Unsplash') : '',
+                imageSourceUrl: '',
+                imageLicence: '',
               });
             }}
             placeholder="https://"
