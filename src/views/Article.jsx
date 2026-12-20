@@ -15,7 +15,7 @@ import ReadingProgress from '../components/ReadingProgress';
 import ArticleFloatingBar from '../components/ArticleFloatingBar';
 import ArticleRelated from '../components/ArticleRelated';
 import NewsletterSignup from '../components/NewsletterSignup';
-import { resolveArticleImage } from '../utils/articleImages';
+import { isStoredPlaceholderImage, resolveArticleImage } from '../utils/articleImages';
 import { getCategoryColor, getCategoryLabel } from '../utils/categoryColors';
 import { getArticleBySlug } from '../services/articles';
 import { useAuth } from '../context/AuthContext';
@@ -287,9 +287,11 @@ const Article = ({ slug: slugProp, initialArticle = null }) => {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent pointer-events-none" />
           </div>
-          {article.imageCredit && (
+          {(!article.imageUrl || resolveArticleImage(article) !== article.imageUrl || isStoredPlaceholderImage(article.imageUrl)) ? (
+            <p className="text-xs text-gray-500 -mt-6 mb-8">Illustrative photo. This is not a picture of the story.</p>
+          ) : article.imageCredit ? (
             <p className="text-xs text-gray-500 -mt-6 mb-8">{article.imageCredit}</p>
-          )}
+          ) : null}
           {article.correctionNote && (
             <p className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
               <span className="font-semibold">Correction. </span>{article.correctionNote}

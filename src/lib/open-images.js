@@ -294,7 +294,11 @@ export async function findOpenImage({ title, category, timeoutMs = 8000, fallbac
   const query = await englishQuery(title, translateCap);
   const searchMs = Math.max(1000, timeoutMs - (Date.now() - started));
   const primary = (query || String(category || '').trim() || 'news').split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
-  const first = await requestOpenverse(primary, 1, 4, true, searchMs);
+  const commons = await searchCommons(primary, 1, 1, searchMs);
+  if (commons[0]) return commons[0];
+  const leftAfterCommons = timeoutMs - (Date.now() - started);
+  if (leftAfterCommons < 700) return null;
+  const first = await requestOpenverse(primary, 1, 4, true, leftAfterCommons);
   if (first[0] || !fallback) return first[0] || null;
   const topic = String(category || '').trim();
   if (!topic || topic === primary) return null;

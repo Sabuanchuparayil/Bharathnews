@@ -42,19 +42,35 @@ const DeskReview = () => {
   const [publishing, setPublishing] = useState(false);
   const [preparingId, setPreparingId] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [rejectingId, setRejectingId] = useState('');
+  const [selected, setSelected] = useState([]);
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkConfirm, setBulkConfirm] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = useCallback(async (offset = 0) => {
+    if (!offset) setLoading(true);
     const view = ['queue', 'mine', 'assigned', 'unassigned'].includes(tab) ? tab : null;
     const path = view
       ? `/api/desk/articles?view=${view}&offset=${offset}`
       : `/api/desk/articles?status=${tab}&offset=${offset}`;
-    const data = await deskFetch(path);
-    const rows = tab === 'mine'
-      ? (data.articles || []).filter(item => item.editorialStatus !== 'published')
-      : (data.articles || []);
-    setArticles(prev => (offset ? [...prev, ...rows] : rows));
-    setHasMore(Boolean(data.hasMore));
-    setLoadError('');
+    try {
+      const data = await deskFetch(path);
+      const rows = tab === 'mine'
+        ? (data.articles || []).filter(item => item.editorialStatus !== 'published')
+        : (data.articles || []);
+      setArticles(prev => (offset ? [...prev, ...rows] : rows));
+      setHasMore(Boolean(data.hasMore));
+      setLoadError('');
+      if (!offset) {
+        setSelected([]);
+        setBulkConfirm('');
+        setRejectingId('');
+      }
+    } finally {
+      if (!offset) setLoading(false);
+    }
   }, [tab]);
 
   useEffect(() => {
@@ -73,13 +89,41 @@ const DeskReview = () => {
         method: 'PATCH',
         body: JSON.stringify({ action, notes: notes[id] || '', ...extra }),
       });
-      toast.success(action === 'publish' ? 'Published.' : action === 'reject' ? 'Rejected.' : action === 'correct' ? 'Correction saved.' : 'Updated.');
+      toast.success(action === 'publish' ? 'Published.' : action === 'reject' ? 'Rejected.' : action === 'restore' ? 'Restored to the queue.' : action === 'correct' ? 'Correction saved.' : 'Updated.');
+      setRejectingId('');
       load();
       return true;
     } catch (err) {
       toast.error(err.message || 'Could not update this draft.');
       return false;
     }
+  };
+
+  const selectedArticles = articles.filter(article => selected.includes(article.id));
+  const selectedDates = selectedArticles.map(article => article.createdAt).filter(Boolean).sort();
+
+  const runBulk = async (action) => {
+    const note = bulkNote.trim();
+    if ((action === 'reject' || action === 'needs_revision') && note.length < 8) {
+      toast.error('Add a short note for every selected story.');
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const data = await deskFetch('/api/desk/articles/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ action, ids: selected, notes: note }),
+      });
+      const failed = data.failed || 0;
+      if (failed) toast.error(`${failed} of ${selected.length} stories could not be updated.`);
+      else toast.success(action === 'reject' ? `Rejected ${selected.length} stories.` : action === 'restore' ? `Restored ${selected.length} stories.` : `Updated ${selected.length} stories.`);
+      setBulkNote('');
+      setBulkConfirm('');
+      await load();
+    } catch (err) {
+      toast.error(err.message || 'Could not update the selected stories.');
+    }
+    setBulkBusy(false);
   };
 
   const ensureArticle = async (article) => {
@@ -257,8 +301,58 @@ const DeskReview = () => {
         ))}
       </div>
       {loadError && <p className="mb-4 text-sm text-red-600">{loadError}</p>}
+      {canPublish && tab !== 'published' && articles.length > 0 && (
+        <div className="mb-4 rounded-2xl border border-stone-200 dark:border-white/10 p-4 space-y-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={selected.length > 0 && selected.length === articles.filter(article => article.editorialStatus !== 'published').length}
+              onChange={event => setSelected(event.target.checked ? articles.filter(article => article.editorialStatus !== 'published').map(article => article.id) : [])}
+            />
+            Select all on this page
+          </label>
+          {selected.length > 0 && (
+            <>
+              <p className="text-sm text-gray-600 dark:text-gray-300">{selected.length} selected.</p>
+              <textarea
+                value={bulkNote}
+                onChange={event => setBulkNote(event.target.value)}
+                rows={2}
+                placeholder="One note for every selected story"
+                className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2 text-sm"
+              />
+              {!bulkConfirm ? (
+                <div className="flex flex-wrap gap-2">
+                  {tab === 'rejected' ? (
+                    <button type="button" onClick={() => setBulkConfirm('restore')} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white">Restore selected</button>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => setBulkConfirm('reject')} className="px-4 py-2 bg-red-700 text-white rounded-xl text-sm">Reject selected</button>
+                      <button type="button" onClick={() => setBulkConfirm('needs_revision')} className="px-4 py-2 bg-amber-600 text-white rounded-xl text-sm">Request changes</button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm">
+                    {bulkConfirm === 'restore' ? 'Restore' : bulkConfirm === 'needs_revision' ? 'Request changes on' : 'Reject'} {selected.length} {selected.length === 1 ? 'story' : 'stories'}?
+                    {selectedDates[0] ? ` Oldest ${new Date(selectedDates[0]).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })}. Newest ${new Date(selectedDates[selectedDates.length - 1]).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })}.` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={bulkBusy} onClick={() => runBulk(bulkConfirm)} className="px-4 py-2 rounded-xl text-sm bg-red-700 text-white disabled:opacity-50">
+                      {bulkBusy ? 'Working…' : 'Confirm'}
+                    </button>
+                    <button type="button" onClick={() => setBulkConfirm('')} className="px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10">Cancel</button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <div className="space-y-4">
-        {articles.length === 0 && !loadError && <p className="text-gray-500">Nothing in this list.</p>}
+        {loading && <p className="text-gray-500">Loading the queue…</p>}
+        {!loading && articles.length === 0 && !loadError && <p className="text-gray-500">Nothing in this list.</p>}
         {articles.map(article => {
           const assignee = editorName(article.assignedTo);
           const isAssignedToMe = article.assignedTo === user?.id;
@@ -268,6 +362,16 @@ const DeskReview = () => {
             <article key={article.id} className={`rounded-2xl border ${isAssignedToMe ? 'border-brand-300 dark:border-brand-700' : 'border-stone-200 dark:border-white/10'} p-5`}>
               <div className="flex items-start justify-between gap-3">
                 <div>
+                  {canPublish && article.editorialStatus !== 'published' && (
+                    <label className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(article.id)}
+                        onChange={event => setSelected(prev => event.target.checked ? [...prev, article.id] : prev.filter(id => id !== article.id))}
+                      />
+                      Select
+                    </label>
+                  )}
                   <p className="text-xs uppercase text-brand-700 dark:text-brand-300">{article.language} · {articleCategoryIds(article).map(getCategoryLabel).join(', ')} · {article.editorialStatus}</p>
                   <h2 className="font-display font-bold text-xl mt-1"><ArticleText text={article.title} /></h2>
                   {partner && !partner.skipped && (
@@ -297,6 +401,9 @@ const DeskReview = () => {
                     </div>
                   )}
                   <p className="text-sm text-gray-500 mt-1">By {article.author}</p>
+                  {article.editorialStatus === 'rejected' && article.editorNotes && (
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">Rejected: {article.editorNotes}</p>
+                  )}
                   {assignee && (
                     <p className="text-xs text-brand-600 dark:text-brand-400 mt-1 flex items-center gap-1">
                       <UserCircle className="w-3.5 h-3.5" /> Assigned to {isAssignedToMe ? 'you' : assignee}
@@ -352,7 +459,7 @@ const DeskReview = () => {
                         <button type="button" onClick={() => act(article.id, 'needs_revision')} className="px-4 py-2 bg-amber-600 text-white rounded-xl text-sm">Request changes</button>
                       </>
                     )}
-                    {article.editorialStatus !== 'rejected' && (
+                    {canPublish && article.editorialStatus !== 'rejected' && rejectingId !== article.id && (
                       <button
                         type="button"
                         onClick={() => {
@@ -361,13 +468,25 @@ const DeskReview = () => {
                             toast.error('Add a short note explaining why this story is rejected.');
                             return;
                           }
-                          if (!window.confirm(`Reject “${article.title}”? It leaves the queue and is not published.`)) return;
-                          act(article.id, 'reject');
+                          setRejectingId(article.id);
                         }}
                         className="px-4 py-2 bg-red-700 text-white rounded-xl text-sm"
                       >
                         Reject
                       </button>
+                    )}
+                    {canPublish && rejectingId === article.id && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm">Reject this story? It leaves the queue.</span>
+                        <button type="button" onClick={() => act(article.id, 'reject')} className="px-4 py-2 bg-red-700 text-white rounded-xl text-sm">Confirm reject</button>
+                        <button type="button" onClick={() => setRejectingId('')} className="px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10">Cancel</button>
+                      </div>
+                    )}
+                    {canPublish && article.editorialStatus === 'rejected' && (
+                      <button type="button" onClick={() => act(article.id, 'restore')} className="px-4 py-2 rounded-xl text-sm bg-brand-600 text-white">Restore to queue</button>
+                    )}
+                    {!canPublish && article.editorialStatus !== 'rejected' && (
+                      <p className="text-sm text-gray-500">Rejecting and publishing are limited to editors.</p>
                     )}
                     <Link href={`/desk/compose?id=${article.id}`} className="px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10">Edit</Link>
                   </div>

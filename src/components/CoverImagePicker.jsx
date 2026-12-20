@@ -100,7 +100,15 @@ const CoverImagePicker = ({ category, title, imageUrl, imageCredit, onChange }) 
               onClick={() => onChange({ imageUrl: image.url, imageCredit: image.credit || '' })}
               className={`rounded-xl overflow-hidden border ${imageUrl === image.url ? 'border-brand-600 ring-2 ring-brand-600' : 'border-stone-200 dark:border-white/10'}`}
             >
-              <img src={image.thumb || image.url} alt={image.label || ''} className="h-20 w-full object-cover" />
+              <img
+                src={image.thumb || image.url}
+                alt={image.label || ''}
+                referrerPolicy="no-referrer"
+                className="h-20 w-full object-cover"
+                onError={(event) => {
+                  if (image.url && event.currentTarget.src !== image.url) event.currentTarget.src = image.url;
+                }}
+              />
             </button>
           ))}
         </div>

@@ -768,7 +768,7 @@ export async function prepareEditorialTranslation(input, id = null) {
   };
 }
 
-export async function reviewEditorialArticle(id, { action, notes, publishing = null, actorId = null, correctionNote = '' }) {
+export async function reviewEditorialArticle(id, { action, notes, publishing = null, actorId = null, correctionNote = '', batchId = '' }) {
   const { supabase, languages } = await newsroomContext();
   const { data: existing, error } = await supabase.from('articles').select('*').eq('id', id).maybeSingle();
   if (error) throw error;
@@ -818,7 +818,10 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
     if (existing.editorial_status === 'published') throw badRequest('Unpublish a live story instead of rejecting it.');
     if (existing.editorial_status === 'rejected') throw badRequest('This story is already rejected.');
     if (cleanText(notes, 1000).length < 8) throw badRequest('Add a short note explaining why this story is rejected.');
-    patch = { ...patch, editorial_status: 'rejected' };
+    patch = { ...patch, editorial_status: 'rejected', editor_notes: cleanText(notes, 1000) };
+  } else if (action === 'restore') {
+    if (existing.editorial_status !== 'rejected') throw badRequest('Only a rejected story can be restored.');
+    patch = { ...patch, editorial_status: 'draft' };
   } else if (action === 'unpublish') {
     if (existing.editorial_status !== 'published') throw badRequest('Only a published story can be unpublished.');
     patch = { ...patch, editorial_status: 'unpublished', unpublished_at: now };
@@ -843,8 +846,30 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
     entityType: 'article',
     entityId: id,
     summary: article.title,
+    detail: batchId ? { batchId, notes: cleanText(notes, 1000) } : {},
   }, supabase);
   return article;
+}
+
+export async function bulkReviewArticles(ids, { action, notes, actorId = null }) {
+  const unique = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id || '').trim()).filter(Boolean))];
+  if (!unique.length) throw badRequest('Select at least one story.');
+  if (unique.length > 40) throw badRequest('Select 40 stories or fewer at a time.');
+  if (!['reject', 'restore', 'needs_revision'].includes(action)) throw badRequest('That bulk action is not available.');
+  if ((action === 'reject' || action === 'needs_revision') && cleanText(notes, 1000).length < 8) {
+    throw badRequest('Add a short note for every selected story.');
+  }
+  const batchId = crypto.randomUUID();
+  const results = [];
+  for (const id of unique) {
+    try {
+      const article = await reviewEditorialArticle(id, { action, notes, actorId, batchId });
+      results.push({ id, ok: true, title: article.title, status: article.editorialStatus });
+    } catch (err) {
+      results.push({ id, ok: false, error: err.message || 'Could not update this story.' });
+    }
+  }
+  return { batchId, results, failed: results.filter(item => !item.ok).length };
 }
 
 export async function publishDueDrafts() {
