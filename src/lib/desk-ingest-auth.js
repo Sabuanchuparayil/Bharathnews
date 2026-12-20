@@ -1,26 +1,19 @@
-import { timingSafeEqual } from 'crypto';
+import { deskKeyMatches } from '@/lib/desk-api-keys';
 
-function safeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
-}
-
-export function verifyDeskIngestRequest(request) {
-  const secret = process.env.DESK_INGEST_SECRET || '';
-  if (!secret) {
-    return { error: 'Desk ingest is not configured. Set DESK_INGEST_SECRET.', status: 503 };
-  }
-
+export async function verifyDeskIngestRequest(request) {
   const authHeader = request.headers.get('authorization') || '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   const apiKey = (request.headers.get('x-api-key') || '').trim();
   const token = bearer || apiKey;
+  if (!token) return { error: 'Unauthorized.', status: 401 };
 
-  if (!token || !safeEqual(token, secret)) {
-    return { error: 'Unauthorized.', status: 401 };
+  const matched = await deskKeyMatches(token);
+  if (!matched.ok) {
+    const configured = Boolean(process.env.DESK_INGEST_SECRET);
+    return {
+      error: configured ? 'Unauthorized.' : 'Desk ingest is not configured. Create a desk API key or set DESK_INGEST_SECRET.',
+      status: configured ? 401 : 503,
+    };
   }
 
   return {
@@ -28,5 +21,6 @@ export function verifyDeskIngestRequest(request) {
     role: 'content_writer',
     displayName: 'Claude Cowork',
     email: 'cowork@thebharathnews.com',
+    caps: ['editorial', 'publish', 'correct'],
   };
 }

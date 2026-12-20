@@ -82,7 +82,176 @@ async function editorialSource() {
   return readEditorialSourceForIndexing(getSupabaseAdmin());
 }
 
-export async function getArticlesPageServerList(category = null, offset = 0, pageSize = 20, language = null) {
+const LEAD_LIMIT = 8;
+
+function categoryFilter(query, extra, categories) {
+  const safeCategories = (categories || []).map(safeCategoryId).filter(Boolean);
+  if (safeCategories.length === 1) {
+    return extra
+      ? query.or(`category.eq.${safeCategories[0]},categories.cs.{${safeCategories[0]}}`)
+      : query.eq('category', safeCategories[0]);
+  }
+  if (safeCategories.length > 1) {
+    const list = safeCategories.join(',');
+    return extra
+      ? query.or(`category.in.(${list}),categories.ov.{${list}}`)
+      : query.in('category', safeCategories);
+  }
+  return query;
+}
+
+async function fetchWindow(supabase, { language, categories, offset, limit, originalsOnly = false }) {
+  return runList(supabase, (query, extra) => {
+    let next = applyLanguageFilter(query, language);
+    if (originalsOnly && !legacyColumns) next = next.in('source_type', ['original', 'licensed']);
+    next = categoryFilter(next, extra, categories);
+    return paginate(next, offset, limit);
+  });
+}
+
+function articleAllowed(article, language, seen, match) {
+  if (!article?.slug || seen.has(article.slug)) return false;
+  if (language && language !== 'all' && (article.language || 'en') !== language) return false;
+  if (match && !match(article)) return false;
+  return true;
+}
+
+async function loadLeadOriginals(supabase, language, categories, srcName, match) {
+  const collected = [];
+  const seen = new Set();
+  let offset = 0;
+  for (let step = 0; step < 4 && collected.length < LEAD_LIMIT; step += 1) {
+    const { data, error } = await fetchWindow(supabase, {
+      language,
+      categories,
+      offset,
+      limit: 24,
+      originalsOnly: true,
+    });
+    if (error || !data?.length) break;
+    for (const row of data) {
+      const article = rowToApp(row);
+      if (!articleAllowed(article, language, seen, match)) continue;
+      seen.add(article.slug);
+      collected.push(article);
+      if (collected.length >= LEAD_LIMIT) break;
+    }
+    if (data.length < 24) break;
+    offset += data.length;
+  }
+  return sortOriginalsFirst(collected, srcName).slice(0, LEAD_LIMIT);
+}
+
+async function collectChrono(supabase, {
+  language,
+  categories,
+  offset,
+  want,
+  exclude,
+  match,
+}) {
+  if (want <= 0) {
+    const probe = await collectChrono(supabase, {
+      language,
+      categories,
+      offset,
+      want: 1,
+      exclude,
+      match,
+    });
+    return {
+      articles: [],
+      cursor: offset,
+      hasMore: probe.articles.length > 0 || probe.hasMore,
+    };
+  }
+
+  const articles = [];
+  const seen = new Set(exclude);
+  let cursor = offset;
+  let hasMore = false;
+  const windowSize = Math.min(40, Math.max(want * 3, want));
+
+  for (let step = 0; step < 12 && articles.length < want; step += 1) {
+    const { data, error } = await fetchWindow(supabase, {
+      language,
+      categories,
+      offset: cursor,
+      limit: windowSize,
+    });
+    if (error) {
+      console.error('[articles-list-server] list:', error.message);
+      return { articles, cursor, hasMore: false };
+    }
+    if (!data?.length) {
+      hasMore = false;
+      break;
+    }
+
+    let walked = 0;
+    for (const row of data) {
+      walked += 1;
+      const article = rowToApp(row);
+      if (!articleAllowed(article, language, seen, match)) continue;
+      seen.add(article.slug);
+      articles.push(article);
+      if (articles.length >= want) break;
+    }
+    cursor += walked;
+    if (articles.length >= want) {
+      hasMore = walked < data.length || data.length === windowSize;
+      break;
+    }
+    if (data.length < windowSize) {
+      hasMore = false;
+      break;
+    }
+    hasMore = true;
+  }
+
+  return { articles, cursor, hasMore };
+}
+
+async function buildLedPage({
+  supabase,
+  srcName,
+  language,
+  categories,
+  offset,
+  pageSize,
+  skipLead,
+  match = null,
+  leadSlugs = [],
+}) {
+  const firstPage = !skipLead && !offset;
+  const carriedLeads = [...new Set((leadSlugs || []).map(slug => String(slug || '').trim()).filter(Boolean))].slice(0, LEAD_LIMIT);
+  let shownLeads = [];
+  let pageLeads = carriedLeads;
+  if (firstPage) {
+    const leadPool = await loadLeadOriginals(supabase, language, categories, srcName, match);
+    const shownLeadCount = pageSize >= LEAD_LIMIT ? leadPool.length : Math.min(pageSize, leadPool.length);
+    shownLeads = leadPool.slice(0, shownLeadCount);
+    pageLeads = shownLeads.map(article => article.slug).filter(Boolean);
+  }
+  const exclude = new Set(pageLeads);
+  const want = Math.max(pageSize - shownLeads.length, 0);
+  const chrono = await collectChrono(supabase, {
+    language,
+    categories,
+    offset: firstPage ? 0 : offset,
+    want,
+    exclude,
+    match,
+  });
+  const articles = sortOriginalsFirst([...shownLeads, ...chrono.articles], srcName).slice(0, pageSize);
+  return {
+    articles,
+    lastDoc: chrono.hasMore ? { _offset: chrono.cursor, _led: true, _leads: pageLeads } : null,
+    hasMore: chrono.hasMore,
+  };
+}
+
+export async function getArticlesPageServerList(category = null, offset = 0, pageSize = 20, language = null, skipLead = false, leadSlugs = []) {
   const supabase = getSupabaseAdmin();
   const srcName = await editorialSource();
 
@@ -105,28 +274,16 @@ export async function getArticlesPageServerList(category = null, offset = 0, pag
   }
 
   const safeCategory = safeCategoryId(category);
-  const { data, error } = await runList(supabase, (query, extra) => {
-    let next = applyLanguageFilter(query, language);
-    if (safeCategory && category !== 'all') {
-      next = extra
-        ? next.or(`category.eq.${safeCategory},categories.cs.{${safeCategory}}`)
-        : next.eq('category', safeCategory);
-    }
-    return paginate(next, offset, pageSize);
+  return buildLedPage({
+    supabase,
+    srcName,
+    language,
+    categories: safeCategory && category !== 'all' ? [safeCategory] : [],
+    offset,
+    pageSize,
+    skipLead,
+    leadSlugs,
   });
-
-  if (error) {
-    console.error('[articles-list-server] list:', error.message);
-    return { articles: [], lastDoc: null, hasMore: false };
-  }
-
-  const articles = sortOriginalsFirst(dedupeSlugs(rowsToApp(data || []), language), srcName);
-  const nextOffset = offset + (data?.length || 0);
-  return {
-    articles,
-    lastDoc: (data?.length || 0) === pageSize ? { _offset: nextOffset } : null,
-    hasMore: (data?.length || 0) === pageSize,
-  };
 }
 
 export async function getSectionArticlesPageServer(
@@ -135,54 +292,52 @@ export async function getSectionArticlesPageServer(
   offset = 0,
   pageSize = 20,
   language = null,
+  skipLead = false,
+  leadSlugs = [],
 ) {
   const supabase = getSupabaseAdmin();
   const srcName = await editorialSource();
 
   if (sectionId === 'top-stories') {
     if (subcategoryId === 'breaking') {
-      return getArticlesPageServerList('breaking', offset, pageSize, language);
+      return getArticlesPageServerList('breaking', offset, pageSize, language, skipLead, leadSlugs);
     }
-    const fetchSize = subcategoryId && subcategoryId !== 'all' ? pageSize * 4 : pageSize;
-    const { data, error } = await runList(supabase, (query) => (
-      paginate(applyLanguageFilter(query, language), offset, fetchSize)
-    ));
-    if (error) return { articles: [], lastDoc: null, hasMore: false };
-    let articles = sortOriginalsFirst(dedupeSlugs(rowsToApp(data || []), language), srcName);
-    articles = filterBySubcategory(articles, sectionId, subcategoryId).slice(0, pageSize);
-    const nextOffset = offset + (data?.length || 0);
-    return {
-      articles,
-      lastDoc: (data?.length || 0) >= fetchSize ? { _offset: nextOffset } : null,
-      hasMore: (data?.length || 0) >= fetchSize,
-    };
+    const match = subcategoryId && subcategoryId !== 'all'
+      ? (article) => filterBySubcategory([article], sectionId, subcategoryId).length > 0
+      : null;
+    return buildLedPage({
+      supabase,
+      srcName,
+      language,
+      categories: [],
+      offset,
+      pageSize,
+      skipLead,
+      match,
+      leadSlugs,
+    });
   }
 
   const legacyCategories = getLegacyCategoriesForSection(sectionId, subcategoryId);
   if (!legacyCategories?.length) {
-    return getArticlesPageServerList(null, offset, pageSize, language);
+    return getArticlesPageServerList(null, offset, pageSize, language, skipLead, leadSlugs);
   }
 
-  const fetchSize = subcategoryId && subcategoryId !== 'all' ? pageSize * 3 : pageSize;
   const safeCategories = legacyCategories.map(safeCategoryId).filter(Boolean);
-  const { data, error } = await runList(supabase, (query, extra) => {
-    const list = safeCategories.join(',');
-    let next = extra && list
-      ? query.or(`category.in.(${list}),categories.ov.{${list}}`)
-      : query.in('category', safeCategories.length ? safeCategories : legacyCategories);
-    next = applyLanguageFilter(next, language);
-    return paginate(next, offset, fetchSize);
+  const match = subcategoryId && subcategoryId !== 'all'
+    ? (article) => filterBySubcategory([article], sectionId, subcategoryId).length > 0
+    : null;
+  return buildLedPage({
+    supabase,
+    srcName,
+    language,
+    categories: safeCategories,
+    offset,
+    pageSize,
+    skipLead,
+    match,
+    leadSlugs,
   });
-  if (error) return { articles: [], lastDoc: null, hasMore: false };
-
-  let articles = sortOriginalsFirst(dedupeSlugs(rowsToApp(data || []), language), srcName);
-  articles = filterBySubcategory(articles, sectionId, subcategoryId).slice(0, pageSize);
-  const nextOffset = offset + (data?.length || 0);
-  return {
-    articles,
-    lastDoc: (data?.length || 0) >= fetchSize ? { _offset: nextOffset } : null,
-    hasMore: (data?.length || 0) >= fetchSize,
-  };
 }
 
 export async function getHomeFeedServer(pageSize = 16, language = 'en') {

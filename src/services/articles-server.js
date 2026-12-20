@@ -1,5 +1,6 @@
 import { getSupabaseAdmin, getSupabaseServer } from '@/lib/supabase-server';
 import { rowToApp, rowsToApp, serializeDoc } from '@/lib/db-mapper';
+import { slugForRedirect } from '@/lib/slug-redirects';
 
 export { serializeDoc };
 
@@ -24,8 +25,12 @@ export async function getArticleBySlugAdmin(slug) {
   const decoded = decodeURIComponent(slug || '');
   const supabase = getSupabaseAdmin();
   const { data } = await supabase.from('articles').select('*').eq('slug', decoded).limit(1).maybeSingle();
-  if (!data) return null;
-  return serializeDoc(rowToApp(data));
+  if (data) return serializeDoc(rowToApp(data));
+  const nextSlug = await slugForRedirect(decoded);
+  if (!nextSlug) return null;
+  const redirected = await supabase.from('articles').select('*').eq('slug', nextSlug).limit(1).maybeSingle();
+  if (!redirected.data) return null;
+  return { ...serializeDoc(rowToApp(redirected.data)), redirectedFrom: decoded };
 }
 
 export async function getTrendingArticlesServer(count = 5) {

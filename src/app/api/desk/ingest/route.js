@@ -1,8 +1,32 @@
 import { NextResponse } from 'next/server';
 import { verifyDeskIngestRequest } from '@/lib/desk-ingest-auth';
 import { createEditorialArticle, validateEditorialInput, logCoworkIngest } from '@/lib/editorial-articles';
+import { getSupabaseAdmin } from '@/lib/supabase-server';
 
 export const dynamic = 'force-dynamic';
+
+async function findRecentDuplicate(title, language) {
+  const clean = String(title || '').trim();
+  if (clean.length < 8) return null;
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('articles')
+    .select('id, title, slug, editorial_status, language')
+    .eq('title', clean)
+    .eq('language', language || 'en')
+    .in('editorial_status', ['draft', 'scheduled', 'needs_revision', 'held_sensitive', 'published'])
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    const err = new Error('Could not check for an existing draft.');
+    err.status = 500;
+    throw err;
+  }
+  return data || null;
+}
 
 function asArticleList(body) {
   if (Array.isArray(body)) return body;
@@ -12,7 +36,7 @@ function asArticleList(body) {
 }
 
 export async function POST(request) {
-  const auth = verifyDeskIngestRequest(request);
+  const auth = await verifyDeskIngestRequest(request);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   let body;
@@ -43,6 +67,24 @@ export async function POST(request) {
     });
     if (parsed.error) {
       errors.push({ index: i, title: item.title || '', error: parsed.error });
+      continue;
+    }
+
+    let duplicate = null;
+    try {
+      duplicate = await findRecentDuplicate(parsed.value.title, parsed.value.language);
+    } catch (err) {
+      return NextResponse.json({ error: err.message || 'Could not check for an existing draft.' }, { status: err.status || 500 });
+    }
+    if (duplicate) {
+      created.push({
+        id: duplicate.id,
+        title: duplicate.title,
+        slug: duplicate.slug,
+        editorialStatus: duplicate.editorial_status,
+        language: duplicate.language,
+        duplicate: true,
+      });
       continue;
     }
 

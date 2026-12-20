@@ -8,6 +8,29 @@ import { articleFreshnessMs } from '@/utils/articleDates';
 
 const emptyPage = { articles: [], lastDoc: null, hasMore: false };
 
+async function fetchFeedPage({ category = '', section = '', sub = 'all', offset = 0, pageSize = 20, language = null, skipLead = false, leadSlugs = [] }) {
+  const params = new URLSearchParams();
+  params.set('pageSize', String(pageSize));
+  params.set('offset', String(offset || 0));
+  if (skipLead) params.set('led', '1');
+  if (skipLead && leadSlugs.length) params.set('leads', leadSlugs.join(','));
+  if (language) params.set('language', language);
+  if (section) {
+    params.set('section', section);
+    params.set('sub', sub || 'all');
+  } else if (category) {
+    params.set('category', category);
+  }
+  const response = await fetch(`/api/articles/feed?${params.toString()}`);
+  if (!response.ok) throw new Error('Could not load stories.');
+  const page = await response.json();
+  return {
+    articles: Array.isArray(page.articles) ? page.articles : [],
+    lastDoc: page.lastDoc || null,
+    hasMore: Boolean(page.hasMore),
+  };
+}
+
 /** Card and list views. Omits full_content and translations, which make these sorts time out. */
 const LIST_COLUMNS = 'id,slug,title,summary,image_url,category,categories,subcategory,source,source_url,author,language,views,likes,published_at,created_at,score';
 const LIST_COLUMNS_PLAIN = LIST_COLUMNS.replace(',categories', '');
@@ -67,6 +90,19 @@ export const getArticles = async (category = null, lastDoc = null, pageSize = 20
 };
 
 export const getArticlesPage = async (category = null, lastDoc = null, pageSize = 20, language = null) => {
+  try {
+    return await fetchFeedPage({
+      category: category && category !== 'all' ? category : '',
+      offset: lastDoc?._offset || 0,
+      pageSize,
+      language,
+      skipLead: Boolean(lastDoc?._led),
+      leadSlugs: Array.isArray(lastDoc?._leads) ? lastDoc._leads : [],
+    });
+  } catch (err) {
+    console.error('getArticlesPage:', err.message);
+  }
+
   const supabase = getClient();
   if (!supabase) return emptyPage;
 
@@ -178,6 +214,20 @@ export const getArticlesPageForSection = async (
   pageSize = 20,
   language = null,
 ) => {
+  try {
+    return await fetchFeedPage({
+      section: sectionId || '',
+      sub: subcategoryId || 'all',
+      offset: lastDoc?._offset || 0,
+      pageSize,
+      language,
+      skipLead: Boolean(lastDoc?._led),
+      leadSlugs: Array.isArray(lastDoc?._leads) ? lastDoc._leads : [],
+    });
+  } catch (err) {
+    console.error('getArticlesPageForSection:', err.message);
+  }
+
   const supabase = getClient();
   if (!supabase) return emptyPage;
 

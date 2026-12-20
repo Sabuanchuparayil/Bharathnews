@@ -1,5 +1,7 @@
 import { getSupabaseAdmin } from './supabase-server';
-import { slugify } from '@/utils/slugify';
+import { articleSlug, slugify } from '@/utils/slugify';
+import { rememberSlugRedirect, slugIsReserved } from '@/lib/slug-redirects';
+import { storeCoverImage } from '@/lib/store-cover-image';
 import { rowToApp, rowsToApp } from '@/lib/db-mapper';
 import { onArticlePublished } from '@/lib/on-article-published';
 import { resolveStaffAuthor } from '@/lib/staff-profiles';
@@ -351,14 +353,15 @@ async function withResolvedStaffAuthor(input) {
 }
 
 async function uniqueSlug(supabase, title, ignoreId) {
-  const base = slugify(title) || `desk-${Date.now()}`;
+  const base = articleSlug(title) || `desk-${Date.now()}`;
   let candidate = base;
   for (let n = 2; n < 40; n += 1) {
     const { data } = await supabase.from('articles').select('id').eq('slug', candidate).maybeSingle();
-    if (!data || data.id === ignoreId) return candidate;
-    candidate = `${base}-${n}`.slice(0, 70);
+    const reserved = await slugIsReserved(candidate, ignoreId);
+    if ((!data || data.id === ignoreId) && !reserved) return candidate;
+    candidate = `${base}-${n}`.slice(0, 90);
   }
-  return `${base}-${Date.now()}`.slice(0, 70);
+  return `${base}-${Date.now()}`.slice(0, 90);
 }
 
 function translationMap(primaryLang, translation, extras = null) {
@@ -491,6 +494,7 @@ export async function createEditorialArticle(input, editor, { publishNow = false
       imageCredit = imageCredit || open.credit;
     }
   }
+  if (imageUrl) imageUrl = await storeCoverImage(imageUrl);
   const slug = await uniqueSlug(supabase, resolved.title);
   const now = new Date().toISOString();
 
@@ -560,6 +564,38 @@ export async function createEditorialArticle(input, editor, { publishNow = false
   return article;
 }
 
+function present(body, ...keys) {
+  return keys.some(key => body && Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined && body[key] !== null);
+}
+
+/** Keep live fields the correction request did not send. */
+export function mergeCorrectionBody(existing, body = {}) {
+  const source = body && typeof body === 'object' ? body : {};
+  const merged = { ...source };
+  if (!present(source, 'title')) merged.title = existing.title || '';
+  if (!present(source, 'summary')) merged.summary = existing.summary || '';
+  if (!present(source, 'fullContent', 'full_content')) merged.fullContent = existing.fullContent || existing.full_content || '';
+  if (!present(source, 'category')) merged.category = existing.category || '';
+  if (!present(source, 'categories')) merged.categories = Array.isArray(existing.categories) ? existing.categories : [];
+  if (!present(source, 'language')) merged.language = existing.language || '';
+  if (!present(source, 'author')) merged.author = existing.author || '';
+  if (!present(source, 'authorSlug', 'author_slug')) merged.authorSlug = existing.authorSlug || existing.author_slug || '';
+  if (!present(source, 'authorPhotoUrl', 'author_photo_url')) merged.authorPhotoUrl = existing.authorPhotoUrl || existing.author_photo_url || '';
+  if (!present(source, 'authorTitle', 'author_title')) merged.authorTitle = existing.authorTitle || existing.author_title || '';
+  if (!present(source, 'sourceType', 'source_type')) merged.sourceType = existing.sourceType || existing.source_type || 'original';
+  if (!present(source, 'licenceReference', 'licence_reference')) {
+    merged.licenceReference = existing.licenceReference || existing.licence_reference || '';
+  }
+  if (!present(source, 'tags', 'topics')) merged.tags = existing.topics || existing.tags || [];
+  if (!present(source, 'imageCredit', 'image_credit')) merged.imageCredit = existing.imageCredit || existing.image_credit || '';
+  if (!present(source, 'imageAlt', 'image_alt')) merged.imageAlt = existing.imageAlt || existing.image_alt || '';
+  if (!present(source, 'imageCaption', 'image_caption')) merged.imageCaption = existing.imageCaption || existing.image_caption || '';
+  if (!present(source, 'imageSourceUrl', 'image_source_url')) merged.imageSourceUrl = existing.imageSourceUrl || existing.image_source_url || '';
+  if (!present(source, 'imageLicence', 'image_licence')) merged.imageLicence = existing.imageLicence || existing.image_licence || '';
+  if (!present(source, 'imageKind', 'image_kind')) merged.imageKind = existing.imageKind || existing.image_kind || 'file_photo';
+  return merged;
+}
+
 export async function updateEditorialArticle(id, input, { actorId = null, allowPublished = false } = {}) {
   const { supabase } = await newsroomContext();
   const { data: existing } = await supabase.from('articles').select('*').eq('id', id).maybeSingle();
@@ -573,12 +609,31 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
     err.status = 409;
     throw err;
   }
+  if (allowPublished && existing.editorial_status !== 'published') {
+    const err = new Error('Corrections are for published stories.');
+    err.status = 409;
+    throw err;
+  }
   if (allowPublished) {
+    if (cleanText(input.correctionNote, 500).length < 8) {
+      throw badRequest('Add a correction note readers can see.');
+    }
     await snapshotArticle(existing, { actorId, reason: 'correct' }, supabase);
   }
 
   const resolved = await withResolvedStaffAuthor(input);
+  if (allowPublished && !resolved.imageUrl) {
+    resolved.imageUrl = existing.image_url || '';
+    resolved.imageCredit = resolved.imageCredit || existing.image_credit || '';
+    resolved.imageAlt = resolved.imageAlt || existing.image_alt || '';
+    resolved.imageCaption = resolved.imageCaption || existing.image_caption || '';
+    resolved.imageSourceUrl = resolved.imageSourceUrl || existing.image_source_url || '';
+    resolved.imageLicence = resolved.imageLicence || existing.image_licence || '';
+    resolved.imageKind = resolved.imageKind || existing.image_kind || 'file_photo';
+  }
+  if (resolved.imageUrl) resolved.imageUrl = await storeCoverImage(resolved.imageUrl);
   const slug = allowPublished || !resolved.title ? existing.slug : await uniqueSlug(supabase, resolved.title, id);
+  if (slug !== existing.slug) await rememberSlugRedirect(id, existing.slug);
   const language = resolved.language || existing.language;
   const futureSchedule = Boolean(resolved.scheduledAt) && new Date(resolved.scheduledAt).getTime() > Date.now();
   let nextStatus = existing.editorial_status;
@@ -586,7 +641,7 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
     if (futureSchedule && ['draft', 'scheduled', 'needs_revision'].includes(existing.editorial_status)) nextStatus = 'scheduled';
     else if (!futureSchedule && existing.editorial_status === 'scheduled') nextStatus = 'draft';
   }
-  const correctionNote = allowPublished ? (cleanText(input.correctionNote, 500) || existing.correction_note || '') : '';
+  const correctionNote = allowPublished ? cleanText(input.correctionNote, 500) : '';
   const flags = resolveSkipFlags({ ...resolved, language }, resolved, existing);
   const translations = await withAutomaticPartner({
     language,
@@ -686,6 +741,7 @@ export async function listEditorialArticles({
   until = null,
   language = null,
   category = null,
+  search = '',
 } = {}) {
   const { supabase, source, pageSize } = await newsroomContext();
   const size = Math.min(Math.max(limit || pageSize, 1), 100);
@@ -705,6 +761,8 @@ export async function listEditorialArticles({
     if (until) query = query.lt('created_at', until);
     if (language) query = query.eq('language', language);
     if (category) query = query.eq('category', category);
+    const term = String(search || '').replace(/[%_,]/g, ' ').trim().slice(0, 80);
+    if (term) query = query.ilike('title', `%${term}%`);
     return query;
   });
   return rowsToApp(rows);
@@ -910,6 +968,7 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
     if (!publishing) throw badRequest('Choose the editorial board member and confirm the category before publishing.');
     assertPublishImage(existing);
     assertPublishLicence(existing);
+    const storedCover = existing.image_url ? await storeCoverImage(existing.image_url) : '';
     const flags = resolveSkipFlags(existing, publishing, existing);
     const translations = await withAutomaticPartner({
       language: existing.language,
@@ -940,6 +999,7 @@ export async function reviewEditorialArticle(id, { action, notes, publishing = n
       translations: markTranslationsReviewed(translations, languages, flags),
       editorial_status: 'published',
       published_at: existing.published_at || now,
+      ...(storedCover && storedCover !== existing.image_url ? { image_url: storedCover } : {}),
       ...publishSourceFields(existing),
     };
   } else if (action === 'needs_revision') {
@@ -1109,12 +1169,14 @@ export async function publishDueDrafts() {
       skipped.push({ id: row.id, title: row.title, reason: err.message });
       continue;
     }
+    const storedCover = row.image_url ? await storeCoverImage(row.image_url) : '';
     const saved = await writeRow(supabase, 'update', {
       ...byline,
       is_ai_assisted: false,
       translations: markTranslationsReviewed(translations, languages, flags),
       editorial_status: 'published',
       published_at: now,
+      ...(storedCover && storedCover !== row.image_url ? { image_url: storedCover } : {}),
       ...publishSourceFields(row),
     }, row.id);
     const article = rowToApp(saved);

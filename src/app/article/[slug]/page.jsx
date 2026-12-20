@@ -5,8 +5,8 @@ import { getArticleBySlugAdmin } from '@/services/articles-server';
 import { readEditorialSourceForIndexing, robotsForArticle } from '@/lib/indexing';
 import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { siteMetadata, articleJsonLd, breadcrumbJsonLd, safeJsonLd, articleLanguageAlternates, articleOgImageUrl } from '@/lib/metadata';
-import { articleModifiedIso, articlePublishedIso } from '@/utils/articleDates';
-import { notFound } from 'next/navigation';
+import { articleModifiedIso, articlePublishedIso, formatArticleDateDubai } from '@/utils/articleDates';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { CATEGORY_ROUTES } from '@/config/category-taxonomy';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +17,9 @@ export async function generateMetadata({ params, searchParams }) {
   const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
   const raw = await getArticleBySlugAdmin(slug);
   if (!raw) notFound();
+  if (raw.redirectedFrom) {
+    permanentRedirect(viewLang === 'ml' ? `/article/${raw.slug}?lang=ml` : `/article/${raw.slug}`);
+  }
   if (raw.editorialStatus === 'unpublished') {
     return {
       title: 'Story removed | The Bharath News',
@@ -26,8 +29,10 @@ export async function generateMetadata({ params, searchParams }) {
   const article = raw.editorialStatus === 'published' || !raw.editorialStatus ? raw : null;
   if (!article) notFound();
 
-  const publishedTime = articlePublishedIso(article) || undefined;
-  const modifiedTime = articleModifiedIso(article) || publishedTime;
+  const publishedIso = articlePublishedIso(article);
+  const modifiedIso = articleModifiedIso(article) || publishedIso;
+  const publishedTime = publishedIso ? formatArticleDateDubai(publishedIso).iso : undefined;
+  const modifiedTime = modifiedIso ? formatArticleDateDubai(modifiedIso).iso : publishedTime;
   const metadataPath = viewLang === 'ml' ? `/article/${slug}?lang=ml` : `/article/${slug}`;
 
   const supabase = getSupabaseAdmin();
@@ -63,6 +68,9 @@ export default async function ArticlePage({ params, searchParams }) {
   const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
   const raw = await getArticleBySlugAdmin(slug);
   if (!raw) notFound();
+  if (raw.redirectedFrom) {
+    permanentRedirect(viewLang === 'ml' ? `/article/${raw.slug}?lang=ml` : `/article/${raw.slug}`);
+  }
   if (raw.editorialStatus === 'unpublished') {
     return <UnpublishedStory article={raw} />;
   }

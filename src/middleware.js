@@ -213,7 +213,8 @@ export async function middleware(request) {
       return redirectAccount(request, '/verify-email');
     }
     const pastEmailGate = !EMAIL_VERIFICATION_ENABLED || verified;
-    if (pastEmailGate && !profileReady && pathname !== '/complete-profile' && pathname !== '/verify-email') {
+    const staffAccount = caps.has('editorial') || caps.has('admin') || caps.has('publish');
+    if (pastEmailGate && !profileReady && !staffAccount && pathname !== '/complete-profile' && pathname !== '/verify-email') {
       return redirectAccount(request, '/complete-profile');
     }
   }

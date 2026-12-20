@@ -7,6 +7,7 @@ import {
   malayalamHeadline,
   readEditorialSourceForIndexing,
 } from '@/lib/indexing';
+import { formatArticleDateDubai } from '@/utils/articleDates';
 
 export const PUBLICATION_NAME = 'The Bharath News';
 export const MAX_ITEMS = 1000;
@@ -88,7 +89,7 @@ export async function buildNewsSitemapXml(edition) {
         <news:name>${escapeXml(PUBLICATION_NAME)}</news:name>
         <news:language>${newsLang}</news:language>
       </news:publication>
-      <news:publication_date>${escapeXml(toIsoDate(row))}</news:publication_date>
+      <news:publication_date>${escapeXml(formatArticleDateDubai(toIsoDate(row)).iso)}</news:publication_date>
       <news:title>${escapeXml(headline)}</news:title>
     </news:news>
   </url>`;
@@ -104,7 +105,7 @@ export function newsSitemapResponse(xml) {
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=600',
+      'Cache-Control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=120',
     },
   });
 }

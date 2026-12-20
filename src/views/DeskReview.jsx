@@ -73,6 +73,8 @@ const DeskReview = () => {
   const [board, setBoard] = useState([]);
   const [arrivedAfter, setArrivedAfter] = useState('');
   const [arrivedBefore, setArrivedBefore] = useState('');
+  const [search, setSearch] = useState('');
+  const [searchDraft, setSearchDraft] = useState('');
   const bulkKey = useRef('');
 
   const load = useCallback(async (offset = 0) => {
@@ -84,6 +86,7 @@ const DeskReview = () => {
     const until = dubaiInputToIso(arrivedBefore);
     if (since) params.set('since', since);
     if (until) params.set('until', until);
+    if (search.trim()) params.set('q', search.trim());
     const path = `/api/desk/articles?${params.toString()}`;
     try {
       const data = await deskFetch(path);
@@ -101,7 +104,7 @@ const DeskReview = () => {
     } finally {
       if (!offset) setLoading(false);
     }
-  }, [tab, arrivedAfter, arrivedBefore]);
+  }, [tab, arrivedAfter, arrivedBefore, search]);
 
   useEffect(() => {
     deskFetch('/api/desk/staff?all=0')
@@ -361,6 +364,23 @@ const DeskReview = () => {
       </div>
       <div className="mb-4 flex flex-wrap items-end gap-3 text-sm">
         <label className="block">
+          <span className="font-medium">Search titles</span>
+          <input
+            type="search"
+            value={searchDraft}
+            onChange={event => setSearchDraft(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                setSearch(searchDraft.trim());
+              }
+            }}
+            placeholder="Headline"
+            className="mt-1 block rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2"
+          />
+        </label>
+        <button type="button" onClick={() => setSearch(searchDraft.trim())} className="px-3 py-2 rounded-xl border border-stone-200 dark:border-white/10">Search</button>
+        <label className="block">
           <span className="font-medium">Arrived after (Dubai time)</span>
           <input type="datetime-local" value={arrivedAfter} onChange={event => setArrivedAfter(event.target.value)} className="mt-1 block rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2" />
         </label>
@@ -501,6 +521,9 @@ const DeskReview = () => {
                     </div>
                   )}
                   <p className="text-sm text-gray-500 mt-1">By {article.author}</p>
+                  {arrivedIso(article) && (
+                    <p className="text-xs text-gray-500 mt-1">Arrived {dubaiLabel(arrivedIso(article))} Dubai time</p>
+                  )}
                   {article.editorialStatus === 'rejected' && article.editorNotes && (
                     <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">Rejected: {article.editorNotes}</p>
                   )}

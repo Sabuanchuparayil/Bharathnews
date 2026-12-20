@@ -1,6 +1,6 @@
 import { SITE_URL } from '@/lib/site-url';
 import { isStoredPlaceholderImage } from '@/utils/articleImages';
-import { articleModifiedIso, articlePublishedIso } from '@/utils/articleDates';
+import { articleModifiedIso, articlePublishedIso, formatArticleDateDubai } from '@/utils/articleDates';
 const SITE_NAME = 'The Bharath News';
 
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-default.png`;
@@ -152,8 +152,10 @@ function capHeadline(text) {
 
 export function articleJsonLd(article, options = {}) {
   const viewLang = options.viewLang === 'ml' ? 'ml' : (LANG_MAP[article.language] || 'en');
-  const publishDate = articlePublishedIso(article) || new Date().toISOString();
-  const modifiedDate = articleModifiedIso(article) || publishDate;
+  const publishedIso = articlePublishedIso(article) || new Date().toISOString();
+  const modifiedIso = articleModifiedIso(article) || publishedIso;
+  const publishDate = formatArticleDateDubai(publishedIso).iso;
+  const modifiedDate = formatArticleDateDubai(modifiedIso).iso;
   const authorName = (article.author || '').trim();
   const authorSlug = String(article.authorSlug || '').trim();
   const heroUrl = article.imageUrl ? getAccessibleImageUrl(article.imageUrl) : `${SITE_URL}/og-default.png`;

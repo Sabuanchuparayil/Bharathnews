@@ -6,7 +6,7 @@ import { GUIDES } from '@/data/guides';
 
 const LEGACY_CATEGORIES = Object.keys(CATEGORY_ROUTES);
 
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const LANGUAGES = ['en', 'ml'];
 
@@ -85,7 +85,7 @@ export default async function sitemap() {
       .from('articles')
       .select(columns)
       .or('editorial_status.eq.published,editorial_status.is.null')
-      .order('created_at', { ascending: false })
+      .order('published_at', { ascending: false })
       .limit(2000);
     let { data, error } = await query('slug, published_at, language, source, source_type, licence_reference');
     if (error && /source_type|licence_reference/i.test(error.message || '')) {

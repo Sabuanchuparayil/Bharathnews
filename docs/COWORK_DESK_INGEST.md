@@ -51,6 +51,21 @@ curl -X POST https://www.thebharathnews.com/api/desk/ingest \
 2. Open https://www.thebharathnews.com/desk/review
 3. Edit, request changes, or approve and publish. Publishing asks for the editorial board member who signs it off (they become the byline) and a confirmed category.
 
+A matching title and language created in the last seven days is returned as a duplicate when that story is still a draft, scheduled, held, needs revision, or published. A rejected or unpublished story does not block a new draft.
+
+## Actions on an existing story
+
+`POST https://www.thebharathnews.com/api/desk/ingest/story`
+
+- `{ "id", "action": "schedule", "scheduledAt": "ISO time" }`
+- `{ "id", "action": "publish", "publisherSlug", "category" }`
+- `{ "id", "action": "correct", ...full story, "correctionNote" }`
+- `{ "id", "action": "unpublish", "notes" }`
+
+## Keys
+
+Admins create and revoke keys at `/desk/api`. The environment secret still works.
+
 ## Env
 
-Set `DESK_INGEST_SECRET` in Railway and local `.env.local`.
+Set `DESK_INGEST_SECRET` in Railway and local `.env.local`, or create a revocable key in the desk.

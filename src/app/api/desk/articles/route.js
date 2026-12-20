@@ -43,11 +43,13 @@ export async function GET(request) {
     };
     const language = /^[a-z]{2}$/.test(searchParams.get('language') || '') ? searchParams.get('language') : null;
     const category = /^[a-z0-9-]{1,40}$/.test(searchParams.get('category') || '') ? searchParams.get('category') : null;
+    const search = String(searchParams.get('q') || '').slice(0, 80);
     const articles = await listEditorialArticles({
       since: isoParam('since'),
       until: isoParam('until'),
       language,
       category,
+      search,
       status: view === 'mine' ? 'all' : status,
       mine: view === 'mine' ? auth.uid : null,
       assignedTo: view === 'assigned' ? auth.uid : null,

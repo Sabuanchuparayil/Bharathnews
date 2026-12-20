@@ -6,6 +6,7 @@ import { readSiteSettings } from '@/lib/site-settings';
 import {
   assignArticle,
   getEditorialArticle,
+  mergeCorrectionBody,
   reviewEditorialArticle,
   updateEditorialArticle,
   validateEditorialInput,
@@ -55,15 +56,25 @@ export async function PATCH(request, { params }) {
   try {
     if (isFullArticleWrite(body)) {
       const settings = await readSiteSettings(getSupabaseAdmin());
-      const parsed = validateEditorialInput(body || {}, {
-        languages: settings.newsroom.languages,
-        defaultCategory: settings.newsroom.defaultCategory,
-      });
-      if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 400 });
       const correcting = body.action === 'correct';
       if (correcting && !capsAllow(auth.caps, 'correct')) {
         return NextResponse.json({ error: 'Corrections are limited to editors.' }, { status: 403 });
       }
+      let correctionBody = body || {};
+      if (correcting) {
+        const correctionNote = String(body.correctionNote || body.notes || '').trim();
+        if (correctionNote.length < 8) {
+          return NextResponse.json({ error: 'Add a correction note readers can see.' }, { status: 400 });
+        }
+        const existing = await getEditorialArticle(id);
+        if (!existing) return NextResponse.json({ error: 'Article not found.' }, { status: 404 });
+        correctionBody = mergeCorrectionBody(existing, body);
+      }
+      const parsed = validateEditorialInput(correctionBody, {
+        languages: settings.newsroom.languages,
+        defaultCategory: settings.newsroom.defaultCategory,
+      });
+      if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 400 });
       const article = await updateEditorialArticle(id, {
         ...parsed.value,
         correctionNote: body.correctionNote || body.notes || '',

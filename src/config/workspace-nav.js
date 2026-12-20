@@ -75,6 +75,7 @@ export function getDeskNav({ isAdmin }) {
     sections.push({
       label: 'Administration',
       items: [
+        { href: '/desk/api', icon: Settings, label: 'Desk API' },
         { href: '/admin/staff', icon: BadgeCheck, label: 'Editorial staff' },
         { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Admin dashboard' },
       ],

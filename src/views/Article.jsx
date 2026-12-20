@@ -24,7 +24,6 @@ import { editorialSourceName } from '@/lib/site-settings';
 import { formatArticleDateDubai } from '@/utils/articleDates';
 import { useInterests } from '../context/InterestContext';
 import { getArticleSourceLang, resolveArticleDisplay } from '../lib/article-translations';
-import { useLanguage } from '../context/LanguageContext';
 import { isExcerptOnly, normalizeArticleBody } from '@/lib/article-content';
 import Breadcrumbs, { categoryCrumb } from '../components/Breadcrumbs';
 import ArticleText from '../components/ArticleText';
@@ -35,7 +34,6 @@ const Article = ({ slug: slugProp, initialArticle = null, publishedDates = null,
   const { user, isBookmarked, isLiked, toggleBookmark, toggleLike } = useAuth();
   const { settings } = useSiteSettings();
   const { trackRead, trackBookmark } = useInterests();
-  const { language: siteLanguage } = useLanguage();
   const [article, setArticle] = useState(initialArticle);
   const [runtimeTranslations, setRuntimeTranslations] = useState({});
   const [enrichedContent, setEnrichedContent] = useState(null);
@@ -94,9 +92,14 @@ const Article = ({ slug: slugProp, initialArticle = null, publishedDates = null,
   }, [slug]);
 
   useEffect(() => {
-    if (!article?.slug || (siteLanguage !== 'en' && siteLanguage !== 'ml')) return;
-    setReadLang(siteLanguage);
-  }, [article?.slug, siteLanguage]);
+    if (!article?.slug) return;
+    const source = getArticleSourceLang(article);
+    if (viewLang === 'ml' && source !== 'ml' && article.translations?.ml) {
+      setReadLang('ml');
+      return;
+    }
+    setReadLang(source);
+  }, [article?.slug, viewLang]);
 
   useEffect(() => {
     if (!article?.slug) return undefined;

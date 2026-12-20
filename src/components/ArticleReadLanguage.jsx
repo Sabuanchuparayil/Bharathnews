@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { Languages, Loader2, AlertCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
 import {
@@ -19,8 +19,8 @@ export default function ArticleReadLanguage({
 }) {
   const [translating, setTranslating] = useState(null);
   const [pendingLang, setPendingLang] = useState(null);
+  const [translateError, setTranslateError] = useState('');
   const failedKey = useRef('');
-  const seenKey = useRef('');
 
   const sourceLang = getArticleSourceLang(article);
   const available = listAvailableReadLangs(article);
@@ -33,6 +33,7 @@ export default function ArticleReadLanguage({
     if (!article?.slug || translating) return;
     setTranslating(langCode);
     setPendingLang(langCode);
+    setTranslateError('');
     try {
       const res = await fetch(`/api/articles/${encodeURIComponent(article.slug)}/translate`, {
         method: 'POST',
@@ -47,7 +48,10 @@ export default function ArticleReadLanguage({
       return true;
     } catch (err) {
       failedKey.current = `${article.slug}:${langCode}`;
-      toast.error(err.message || 'Could not translate this article');
+      const message = /rate limit/i.test(err.message || '')
+        ? 'Translation is busy. Try again in a minute.'
+        : (err.message || 'Could not translate this article');
+      setTranslateError(message);
       return false;
     } finally {
       setTranslating(null);
@@ -55,23 +59,9 @@ export default function ArticleReadLanguage({
     }
   }, [article?.slug, translating, onTranslationLoaded, onReadLangChange]);
 
-  useEffect(() => {
-    const code = readLang === 'all' ? sourceLang : readLang;
-    const key = article?.slug ? `${article.slug}:${code}` : '';
-    if (seenKey.current !== key) {
-      seenKey.current = key;
-      failedKey.current = '';
-    }
-    if (!key || translating) return;
-    if (code !== 'en' && code !== 'ml') return;
-    if (code === sourceLang) return;
-    if (resolveArticleDisplay(article, code)) return;
-    if (failedKey.current === key) return;
-    requestTranslation(code, { quiet: true });
-  }, [article, readLang, sourceLang, translating, requestTranslation]);
-
   const selectLang = (code) => {
     failedKey.current = '';
+    setTranslateError('');
     if (code === sourceLang) {
       onReadLangChange(sourceLang);
       return;
@@ -128,6 +118,9 @@ export default function ArticleReadLanguage({
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
           Translating into {getLanguageByCode(translating).nativeName}…
         </p>
+      )}
+      {translateError && (
+        <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">{translateError}</p>
       )}
       {showMachineBadge && (
         <p className="flex items-start gap-2 mt-3 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">

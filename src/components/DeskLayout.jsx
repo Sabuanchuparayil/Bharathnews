@@ -7,9 +7,11 @@ import { useAuth } from '../context/AuthContext';
 import { getDeskNav } from '../config/workspace-nav';
 
 const DeskShell = ({ children, ...pageProps }) => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, userProfile } = useAuth();
+  const role = userProfile?.role || 'newsroom';
   return (
     <WorkspaceShell workspace="desk" sections={getDeskNav({ isAdmin })} {...pageProps}>
+      <p className="mb-4 text-xs uppercase tracking-wide text-gray-500">Signed in as {role.replace(/_/g, ' ')}</p>
       {children}
     </WorkspaceShell>
   );
