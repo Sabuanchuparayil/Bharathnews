@@ -37,6 +37,7 @@ const nextConfig = {
     return [
       { source: '/technology', destination: '/tech', permanent: true },
       { source: '/technology/:path*', destination: '/tech', permanent: true },
+      { source: '/editorial', destination: '/editorial-policy', permanent: true },
     ];
   },
   async rewrites() {
