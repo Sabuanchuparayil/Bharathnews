@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import GCC from '@/views/GCC';
 
 export const metadata = categoryMetadata('gcc');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="GCC" path="/gcc" />
-      <GCC />
+      <SectionPageWithFeed category="gcc" title="GCC News" searchParams={sp} />
     </>
   );
 }

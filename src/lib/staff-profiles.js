@@ -194,6 +194,7 @@ export function validateStaffInput(body, { partial = false } = {}) {
 const PUBLIC_STAFF_FIELDS = [
   'id', 'slug', 'displayName', 'title', 'photoURL', 'bio', 'sortOrder', 'isActive',
   'assignedTopics',
+  'socialLinks',
 ];
 
 export function toPublicStaffProfile(profile) {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Newspaper, RefreshCw } from 'lucide-react';
@@ -34,7 +34,23 @@ import { updateLastVisitTime } from '../utils/readState';
 const PAGE_SIZE = 12;
 const FEATURED_COUNT = 4;
 
-const Home = () => {
+function splitHomeFeed(feed) {
+  if (!feed?.articles?.length) {
+    return { featured: [], grid: [], carousel: [], lastDoc: null, hasMore: true };
+  }
+  const all = feed.articles;
+  return {
+    featured: all.slice(0, FEATURED_COUNT),
+    grid: all.slice(FEATURED_COUNT),
+    carousel: all.slice(0, 12),
+    lastDoc: feed.lastDoc,
+    hasMore: feed.hasMore,
+  };
+}
+
+const Home = ({ initialFeed = null }) => {
+  const seed = splitHomeFeed(initialFeed);
+  const seededRef = useRef(false);
   const searchParams = useSearchParams();
   const { language } = useLanguage();
   const { user, userProfile } = useAuth();
@@ -43,14 +59,14 @@ const Home = () => {
   const urlCategory = searchParams.get('category');
   const activeSub = urlSub || (urlCategory === 'breaking' ? 'breaking' : 'all');
   const [activeCategory, setActiveCategory] = useState('all');
-  const [articles, setArticles] = useState([]);
-  const [featuredArticles, setFeaturedArticles] = useState([]);
-  const [carouselArticles, setCarouselArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [articles, setArticles] = useState(seed.grid);
+  const [featuredArticles, setFeaturedArticles] = useState(seed.featured);
+  const [carouselArticles, setCarouselArticles] = useState(seed.carousel);
+  const [loading, setLoading] = useState(!initialFeed);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
-  const [lastDoc, setLastDoc] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
+  const [lastDoc, setLastDoc] = useState(seed.lastDoc);
+  const [hasMore, setHasMore] = useState(seed.hasMore);
   const isBreakingView = activeSub === 'breaking' || activeCategory === 'breaking';
   const isTopStoriesSubView = activeSub && activeSub !== 'all';
   const showHomeSections = !isBreakingView && !isTopStoriesSubView;
@@ -127,8 +143,14 @@ const Home = () => {
   }, [searchParams, urlCategory, urlSub]);
 
   useEffect(() => {
+    const defaultHome = activeSub === 'all' && activeCategory === 'all' && langFilter === 'en';
+    if (defaultHome && initialFeed && !seededRef.current) {
+      seededRef.current = true;
+      return;
+    }
+    seededRef.current = true;
     fetchInitial();
-  }, [fetchInitial]);
+  }, [fetchInitial, activeSub, activeCategory, langFilter, initialFeed]);
 
   const handleLoadMore = async () => {
     if (!hasMore || loadingMore || !lastDoc) return;

@@ -5,14 +5,14 @@ import Link from 'next/link';
 import Layout from '../components/Layout';
 import RelativeTime from '../components/RelativeTime';
 
-const AuthorProfile = ({ slug }) => {
-  const [profile, setProfile] = useState(null);
-  const [articles, setArticles] = useState([]);
+const AuthorProfile = ({ slug, initialProfile = null, initialArticles = [] }) => {
+  const [profile, setProfile] = useState(initialProfile);
+  const [articles, setArticles] = useState(initialArticles);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProfile);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || initialProfile) return;
     setLoading(true);
     fetch(`/api/staff/${encodeURIComponent(slug)}`)
       .then(async (res) => {

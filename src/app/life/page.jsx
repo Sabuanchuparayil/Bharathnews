@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import CategoryPage from '@/views/CategoryPage';
 
 export const metadata = categoryMetadata('life');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="Life & Culture" path="/life" />
-      <CategoryPage sectionId="life" title="Life & Culture" layoutVariant="life" />
+      <SectionPageWithFeed sectionId="life" title="Life & Culture" layoutVariant="life" searchParams={sp} />
     </>
   );
 }

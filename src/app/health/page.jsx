@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import Health from '@/views/Health';
 
 export const metadata = categoryMetadata('health');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="Health" path="/health" />
-      <Health />
+      <SectionPageWithFeed category="health" title="Health News" searchParams={sp} />
     </>
   );
 }

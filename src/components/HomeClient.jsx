@@ -19,10 +19,10 @@ function HomeFallback() {
   );
 }
 
-export default function HomeClient() {
+export default function HomeClient({ initialFeed = null }) {
   return (
     <Suspense fallback={<HomeFallback />}>
-      <Home />
+      <Home initialFeed={initialFeed} />
     </Suspense>
   );
 }

@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import CategoryPage from '@/views/CategoryPage';
 
 export const metadata = categoryMetadata('money');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="Money & Markets" path="/money" />
-      <CategoryPage sectionId="money" title="Money & Markets" layoutVariant="money" />
+      <SectionPageWithFeed sectionId="money" title="Money & Markets" layoutVariant="money" searchParams={sp} />
     </>
   );
 }

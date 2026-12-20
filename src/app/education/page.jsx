@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import Education from '@/views/Education';
 
 export const metadata = categoryMetadata('education');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="Education" path="/education" />
-      <Education />
+      <SectionPageWithFeed category="education" title="Education News" searchParams={sp} />
     </>
   );
 }

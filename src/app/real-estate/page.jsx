@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import RealEstate from '@/views/RealEstate';
 
 export const metadata = categoryMetadata('real-estate');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="Real Estate" path="/real-estate" />
-      <RealEstate />
+      <SectionPageWithFeed category="real-estate" title="Real Estate News" searchParams={sp} />
     </>
   );
 }

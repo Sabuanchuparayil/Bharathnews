@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import Opinion from '@/views/Opinion';
 
 export const metadata = categoryMetadata('opinion');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="Opinion" path="/opinion" />
-      <Opinion />
+      <SectionPageWithFeed category="opinion" title="Opinion" searchParams={sp} />
     </>
   );
 }

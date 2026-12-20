@@ -1,5 +1,6 @@
 import HomeClient from '@/components/HomeClient';
 import { siteMetadata, siteLanguageAlternates } from '@/lib/metadata';
+import { getHomeFeedServer, serializeFeedPage } from '@/lib/articles-list-server';
 
 const homepageMalayalam = siteLanguageAlternates('/')['ml-IN'].toString();
 
@@ -18,11 +19,13 @@ export const metadata = siteMetadata({
   ],
 });
 
-export default function Page() {
+export default async function Page() {
+  const feed = serializeFeedPage(await getHomeFeedServer(16, 'en'));
+  const initialFeed = feed.articles.length ? feed : null;
   return (
     <>
       <link rel="alternate" hrefLang="ml-IN" href={homepageMalayalam} />
-      <HomeClient />
+      <HomeClient initialFeed={initialFeed} />
     </>
   );
 }

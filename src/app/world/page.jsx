@@ -1,14 +1,15 @@
 import CategoryPageSchema from '@/components/CategoryPageSchema';
+import SectionPageWithFeed from '@/components/SectionPageWithFeed';
 import { categoryMetadata } from '@/lib/category-metadata';
-import CategoryPage from '@/views/CategoryPage';
 
 export const metadata = categoryMetadata('world');
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const sp = await searchParams;
   return (
     <>
       <CategoryPageSchema title="World News" path="/world" />
-      <CategoryPage sectionId="world" title="World News" layoutVariant="world" />
+      <SectionPageWithFeed sectionId="world" title="World News" layoutVariant="world" searchParams={sp} />
     </>
   );
 }

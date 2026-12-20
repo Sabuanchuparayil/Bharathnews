@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Layout from '../components/Layout';
 import AdSlot from '../components/AdSlot';
@@ -31,6 +31,8 @@ const SectionPage = ({
   title: titleProp,
   defaultSubcategory,
   layoutVariant = 'default',
+  initialFeed = null,
+  initialSub = null,
 }) => {
   const searchParams = useSearchParams();
   const { language } = useLanguage();
@@ -57,14 +59,23 @@ const SectionPage = ({
     ?? resolved.subcategoryId
     ?? 'all';
 
-  const [articles, setArticles] = useState([]);
+  const [articles, setArticles] = useState(initialFeed?.articles || []);
   const [trendingArticles, setTrendingArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialFeed);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [lastDoc, setLastDoc] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
+  const seededRef = useRef(false);
+  const [lastDoc, setLastDoc] = useState(initialFeed?.lastDoc || null);
+  const [hasMore, setHasMore] = useState(initialFeed?.hasMore ?? true);
 
   useEffect(() => {
+    const subMatches = initialSub === null || initialSub === activeSub;
+    if (initialFeed && subMatches && langFilter === 'en' && !seededRef.current) {
+      seededRef.current = true;
+      getTrendingArticles(5, langFilter).then(setTrendingArticles).catch(() => {});
+      return;
+    }
+    seededRef.current = true;
+
     setLoading(true);
     setLastDoc(null);
     setHasMore(true);
@@ -82,7 +93,7 @@ const SectionPage = ({
       setTrendingArticles(trending);
       setLoading(false);
     }).catch(() => setLoading(false));
-  }, [sectionId, legacyCategory, activeSub, langFilter, sectionIdProp]);
+  }, [sectionId, legacyCategory, activeSub, langFilter, sectionIdProp, initialFeed, initialSub]);
 
   const handleLoadMore = async () => {
     if (!hasMore || loadingMore || !lastDoc) return;
