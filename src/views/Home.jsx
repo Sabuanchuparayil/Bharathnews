@@ -30,9 +30,27 @@ import {
   getTrendingArticles,
 } from '../services/articles';
 import { updateLastVisitTime } from '../utils/readState';
+import { resolveSourceType } from '@/lib/indexing';
 
 const PAGE_SIZE = 12;
 const FEATURED_COUNT = 4;
+
+function isDeskStory(article) {
+  const type = resolveSourceType(article);
+  return type === 'original' || type === 'licensed';
+}
+
+function pickOriginals(articles) {
+  const seen = new Set();
+  const picked = [];
+  for (const article of articles || []) {
+    if (!article?.slug || seen.has(article.slug) || !isDeskStory(article)) continue;
+    seen.add(article.slug);
+    picked.push(article);
+    if (picked.length >= FEATURED_COUNT) break;
+  }
+  return picked;
+}
 
 function splitHomeFeed(feed) {
   if (!feed?.articles?.length) {
@@ -70,6 +88,10 @@ const Home = ({ initialFeed = null }) => {
   const isBreakingView = activeSub === 'breaking' || activeCategory === 'breaking';
   const isTopStoriesSubView = activeSub && activeSub !== 'all';
   const showHomeSections = !isBreakingView && !isTopStoriesSubView;
+  const pageStories = [...featuredArticles, ...articles];
+  const originalStories = showHomeSections ? pickOriginals(pageStories) : [];
+  const originalSlugs = new Set(originalStories.map(article => article.slug));
+  const latestArticles = pageStories.filter(article => article?.slug && !originalSlugs.has(article.slug));
 
   useEffect(() => {
     updateLastVisitTime();
@@ -201,9 +223,19 @@ const Home = ({ initialFeed = null }) => {
         )}
       </div>
 
-      {/* Zone 1 — Right Now: hero + 3 secondary stories */}
-      {featuredArticles.length > 0 && showHomeSections && (
-        <HeroSection featured={featuredArticles} />
+      {/* Zone 1 — Originals: hero + 3 secondary stories */}
+      {originalStories.length > 0 && showHomeSections && (
+        <section aria-labelledby="originals-heading">
+          <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-6">
+            <h2 id="originals-heading" className="font-display font-bold text-xl sm:text-2xl text-stone-900 dark:text-white">
+              Originals
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              Reporting from The Bharath News desk.
+            </p>
+          </div>
+          <HeroSection featured={originalStories} />
+        </section>
       )}
 
       {showHomeSections && carouselArticles.length >= 3 && (
@@ -289,10 +321,10 @@ const Home = ({ initialFeed = null }) => {
               actionTo="/world"
             />
           ) : (
-            <NewsMasonryGrid articles={articles} loading={loading} showMobileNewsletter cardVariant="default" />
+            <NewsMasonryGrid articles={showHomeSections ? latestArticles : articles} loading={loading} showMobileNewsletter cardVariant="default" />
           )}
 
-          {hasMore && articles.length > 0 && (
+          {hasMore && (showHomeSections ? latestArticles.length > 0 : articles.length > 0) && (
             <div className="text-center mt-8">
               <button
                 onClick={handleLoadMore}

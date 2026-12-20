@@ -636,6 +636,13 @@ const AdminSettings = () => {
 
         {tab === 'integrations' && (
           <div className="space-y-6">
+            <div className="glass-card-solid rounded-2xl p-6">
+              <h2 className="font-display font-bold text-lg mb-2">Desk API</h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                Create or revoke keys for draft ingest, scheduling, publishing, corrections, and unpublishing.
+              </p>
+              <Link href="/desk/api" className="btn-primary inline-flex px-4 py-2 rounded-xl text-sm">Open Desk API</Link>
+            </div>
             <div className="glass-card-solid rounded-2xl p-6 border border-amber-200 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20">
               <div className="flex items-start gap-3">
                 <KeyRound className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />

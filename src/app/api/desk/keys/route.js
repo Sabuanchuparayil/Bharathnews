@@ -5,17 +5,17 @@ import { createDeskApiKey, listDeskApiKeys, revokeDeskApiKey } from '@/lib/desk-
 
 export const dynamic = 'force-dynamic';
 
-async function requireAdmin(request) {
+async function requireKeyManager(request) {
   const auth = await verifyEditorialRequest(request);
   if (auth.error) return { error: NextResponse.json({ error: auth.error }, { status: auth.status }) };
-  if (!capsAllow(auth.caps, 'admin')) {
-    return { error: NextResponse.json({ error: 'Only an admin can manage desk API keys.' }, { status: 403 }) };
+  if (!capsAllow(auth.caps, 'admin') && !capsAllow(auth.caps, 'publish')) {
+    return { error: NextResponse.json({ error: 'Only an editor can manage desk API keys.' }, { status: 403 }) };
   }
   return { auth };
 }
 
 export async function GET(request) {
-  const gate = await requireAdmin(request);
+  const gate = await requireKeyManager(request);
   if (gate.error) return gate.error;
   try {
     const keys = await listDeskApiKeys();
@@ -26,7 +26,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const gate = await requireAdmin(request);
+  const gate = await requireKeyManager(request);
   if (gate.error) return gate.error;
   let body;
   try {
@@ -48,7 +48,7 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
-  const gate = await requireAdmin(request);
+  const gate = await requireKeyManager(request);
   if (gate.error) return gate.error;
   const id = new URL(request.url).searchParams.get('id') || '';
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Choose a key to revoke.' }, { status: 400 });

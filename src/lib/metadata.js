@@ -158,7 +158,10 @@ export function articleJsonLd(article, options = {}) {
   const modifiedDate = formatArticleDateDubai(modifiedIso).iso;
   const authorName = (article.author || '').trim();
   const authorSlug = String(article.authorSlug || '').trim();
-  const heroUrl = article.imageUrl ? getAccessibleImageUrl(article.imageUrl) : `${SITE_URL}/og-default.png`;
+  const storedImage = String(article.imageUrl || '');
+  const heroUrl = storedImage.startsWith('https://') && storedImage.includes('/storage/v1/object/public/')
+    ? storedImage
+    : (article.imageUrl ? getAccessibleImageUrl(article.imageUrl) : `${SITE_URL}/og-default.png`);
   const imageObject = {
     '@type': 'ImageObject',
     url: heroUrl,

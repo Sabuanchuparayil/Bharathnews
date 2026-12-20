@@ -10,7 +10,7 @@ import { EMAIL_VERIFICATION_ENABLED } from '@/lib/email-verification';
 
 export default function Login() {
   const {
-    user, userProfile, loading, accessReady, loginWithGoogle, loginWithEmail, isAdmin, isEmailVerified, isProfileComplete,
+    user, userProfile, loading, accessReady, loginWithGoogle, loginWithEmail, isAdmin, isStaff, isEmailVerified, isProfileComplete,
   } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -55,12 +55,12 @@ export default function Login() {
       router.replace(`/verify-email?next=${encodeURIComponent(next)}`);
       return;
     }
-    if (!isProfileComplete) {
+    if (!isProfileComplete && !isStaff) {
       router.replace(`/complete-profile?next=${encodeURIComponent(next)}`);
       return;
     }
     router.replace(next);
-  }, [loading, user, userProfile, accessReady, isEmailVerified, isProfileComplete, isAdmin, isAdminFlow, next, router]);
+  }, [loading, user, userProfile, accessReady, isEmailVerified, isProfileComplete, isStaff, isAdmin, isAdminFlow, next, router]);
 
   const handleGoogleSignIn = async () => {
     setError('');

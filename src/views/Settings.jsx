@@ -13,7 +13,7 @@ import { CATEGORIES } from '../config/feeds.config';
 const INTEREST_CATEGORIES = CATEGORIES.filter(c => !['all', 'breaking'].includes(c.id));
 
 const Settings = () => {
-  const { user, userProfile, loginWithGoogle, logout, updateUserInterests, isCreator, role } = useAuth();
+  const { user, userProfile, loginWithGoogle, logout, updateUserInterests, isCreator, isContentWriter, role } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { permission, requestPermission } = useNotifications();
   const [selectedInterests, setSelectedInterests] = useState(
@@ -92,6 +92,16 @@ const Settings = () => {
             >
               {savingInterests ? 'Saving...' : 'Save Interests'}
             </button>
+          </div>
+        )}
+
+        {isContentWriter && (
+          <div className="p-6">
+            <h3 className="font-medium text-gray-900 dark:text-white mb-1">Desk API</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+              Draft, schedule, publish, correct, and unpublish originals with a revocable key.
+            </p>
+            <Link href="/desk/api" className="btn-primary text-sm">Open Desk API</Link>
           </div>
         )}
 

@@ -155,6 +155,16 @@ export function capsAllow(caps, cap) {
   return list.includes('admin') || list.includes(cap);
 }
 
+/** Newsroom accounts skip the reader complete-profile gate. */
+export function isStaffAccount(caps) {
+  return capsAllow(caps, 'editorial') || capsAllow(caps, 'publish');
+}
+
+/** Editors who can put a story live can also create and revoke desk API keys. */
+export function canManageDeskKeys(caps) {
+  return capsAllow(caps, 'admin') || capsAllow(caps, 'publish');
+}
+
 export function fallbackCaps(id) {
   return DEFAULT_CAPS[id] ? [...DEFAULT_CAPS[id]] : [];
 }

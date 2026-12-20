@@ -3,6 +3,7 @@ import { SITE_URL } from '@/lib/site-url';
 import {
   englishHeadline,
   hasMalayalamEdition,
+  aggregatorIndexable,
   isIndexable,
   malayalamHeadline,
   readEditorialSourceForIndexing,
@@ -49,16 +50,21 @@ export async function buildNewsSitemapXml(edition) {
   try {
     const supabase = getSupabaseAdmin();
     const since = new Date(Date.now() - HOURS_WINDOW * 60 * 60 * 1000).toISOString();
-    const query = (columns) => supabase
-      .from('articles')
-      .select(columns)
-      .or('editorial_status.eq.published,editorial_status.is.null')
-      .gte('published_at', since)
-      .order('published_at', { ascending: false })
-      .limit(MAX_ITEMS * 2);
-    let { data, error } = await query('slug, title, published_at, created_at, language, translations, source, source_type, licence_reference');
+    const query = (columns, originalsOnly) => {
+      let next = supabase
+        .from('articles')
+        .select(columns)
+        .or('editorial_status.eq.published,editorial_status.is.null')
+        .gte('published_at', since)
+        .order('published_at', { ascending: false })
+        .limit(MAX_ITEMS * 2);
+      if (originalsOnly) next = next.in('source_type', ['original', 'licensed']);
+      return next;
+    };
+    const originalsOnly = !aggregatorIndexable();
+    let { data, error } = await query('slug, title, published_at, created_at, language, translations, source, source_type, licence_reference', originalsOnly);
     if (error && /source_type|licence_reference/i.test(error.message || '')) {
-      ({ data, error } = await query('slug, title, published_at, created_at, language, translations, source'));
+      ({ data, error } = await query('slug, title, published_at, created_at, language, translations, source', false));
     }
     if (error) throw error;
 

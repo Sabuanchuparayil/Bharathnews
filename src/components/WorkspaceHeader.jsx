@@ -10,6 +10,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { WORKSPACES } from '../config/workspace-nav';
 import { useSiteSettings } from '../context/SiteSettingsContext';
+import { ROLE_LABELS } from '@/lib/roles';
 
 const iconButton = 'p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-surface-2 dark:hover:bg-dark-surface-2 hover:text-gray-900 dark:hover:text-white transition-colors';
 const menuItem = 'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-surface-2 dark:hover:bg-dark-surface-2';
@@ -30,7 +31,9 @@ const WorkspaceHeader = ({ workspace, onOpenNav }) => {
   const name = userProfile?.displayName || user?.email?.split('@')[0] || 'Account';
   const photo = userProfile?.photoURL
     || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0D7377&color=fff`;
-  const roleLabel = isAdmin ? 'Administrator' : 'Content writer';
+  const roleLabel = userProfile?.editorialTitle
+    || ROLE_LABELS[userProfile?.role]
+    || (isAdmin ? 'Admin' : 'Newsroom');
   const profileHref = isAdmin ? '/admin/profile' : '/settings';
   const switchTo = workspace === 'admin'
     ? { href: WORKSPACES.desk.home, label: 'Newsroom', icon: PenSquare }

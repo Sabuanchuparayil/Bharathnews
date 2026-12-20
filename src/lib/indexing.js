@@ -2,7 +2,7 @@ import { editorialSourceName, readSiteSettings } from '@/lib/site-settings';
 
 const DEFAULT_EDITORIAL_SOURCE = 'Bharath News Editorial';
 
-function aggregatorIndexable() {
+export function aggregatorIndexable() {
   const raw = String(process.env.AGGREGATOR_INDEXABLE || '').trim().toLowerCase();
   return raw === 'true' || raw === '1' || raw === 'yes';
 }

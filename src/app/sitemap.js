@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { SITE_URL } from '@/lib/site-url';
-import { isIndexable, readEditorialSourceForIndexing } from '@/lib/indexing';
+import { aggregatorIndexable, isIndexable, readEditorialSourceForIndexing } from '@/lib/indexing';
 import { SECTIONS, CATEGORY_ROUTES } from '@/config/category-taxonomy';
 import { GUIDES } from '@/data/guides';
 
@@ -81,15 +81,21 @@ export default async function sitemap() {
   try {
     const supabase = getSupabaseAdmin();
     const editorialSource = await readEditorialSourceForIndexing(supabase);
-    const query = (columns) => supabase
-      .from('articles')
-      .select(columns)
-      .or('editorial_status.eq.published,editorial_status.is.null')
-      .order('published_at', { ascending: false })
-      .limit(2000);
-    let { data, error } = await query('slug, published_at, language, source, source_type, licence_reference');
+    const query = (columns, originalsOnly) => {
+      let next = supabase
+        .from('articles')
+        .select(columns)
+        .or('editorial_status.eq.published,editorial_status.is.null')
+        .in('language', LANGUAGES)
+        .order('published_at', { ascending: false })
+        .limit(2000);
+      if (originalsOnly) next = next.in('source_type', ['original', 'licensed']);
+      return next;
+    };
+    const originalsOnly = !aggregatorIndexable();
+    let { data, error } = await query('slug, published_at, language, source, source_type, licence_reference', originalsOnly);
     if (error && /source_type|licence_reference/i.test(error.message || '')) {
-      ({ data, error } = await query('slug, published_at, language, source'));
+      ({ data, error } = await query('slug, published_at, language, source', false));
     }
 
     if (error) {

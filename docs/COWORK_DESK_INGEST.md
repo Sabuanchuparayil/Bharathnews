@@ -64,7 +64,7 @@ A matching title and language created in the last seven days is returned as a du
 
 ## Keys
 
-Admins create and revoke keys at `/desk/api`. The environment secret still works.
+Newsroom staff can open `/desk/api` from the desk or from Settings. Editors and admins create and revoke keys there. The environment secret still works.
 
 ## Env
 

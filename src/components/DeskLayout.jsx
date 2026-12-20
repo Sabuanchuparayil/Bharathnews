@@ -5,13 +5,16 @@ import DeskGate from './DeskGate';
 import WorkspaceShell from './WorkspaceShell';
 import { useAuth } from '../context/AuthContext';
 import { getDeskNav } from '../config/workspace-nav';
+import { ROLE_LABELS } from '@/lib/roles';
 
 const DeskShell = ({ children, ...pageProps }) => {
   const { isAdmin, userProfile } = useAuth();
-  const role = userProfile?.role || 'newsroom';
+  const role = userProfile?.editorialTitle
+    || ROLE_LABELS[userProfile?.role]
+    || 'Newsroom';
   return (
     <WorkspaceShell workspace="desk" sections={getDeskNav({ isAdmin })} {...pageProps}>
-      <p className="mb-4 text-xs uppercase tracking-wide text-gray-500">Signed in as {role.replace(/_/g, ' ')}</p>
+      <p className="mb-4 text-xs uppercase tracking-wide text-gray-500">Signed in as {role}</p>
       {children}
     </WorkspaceShell>
   );

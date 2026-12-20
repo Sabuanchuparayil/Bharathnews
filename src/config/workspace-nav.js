@@ -68,6 +68,7 @@ export function getDeskNav({ isAdmin }) {
         { href: '/desk', icon: Newspaper, label: 'Desk home', match: pathname => pathname === '/desk' },
         { href: '/desk/compose', icon: PenSquare, label: 'Compose' },
         { href: '/desk/review', icon: ClipboardCheck, label: 'Review queue' },
+        { href: '/desk/api', icon: Settings, label: 'Desk API' },
       ],
     },
   ];
@@ -75,7 +76,6 @@ export function getDeskNav({ isAdmin }) {
     sections.push({
       label: 'Administration',
       items: [
-        { href: '/desk/api', icon: Settings, label: 'Desk API' },
         { href: '/admin/staff', icon: BadgeCheck, label: 'Editorial staff' },
         { href: '/admin/dashboard', icon: LayoutDashboard, label: 'Admin dashboard' },
       ],

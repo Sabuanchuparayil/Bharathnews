@@ -22,6 +22,7 @@ const DeskHome = () => {
       actions={(
         <>
           <Link href="/editorial" className="px-3 py-2 text-sm text-brand-700 dark:text-brand-300">Editorial policy</Link>
+          <Link href="/desk/api" className="px-3 py-2 text-sm text-brand-700 dark:text-brand-300">Desk API</Link>
           <Link href="/desk/review" className="btn-secondary px-4 py-2 rounded-xl text-sm">Review queue</Link>
           <Link href="/desk/compose" className="btn-primary px-4 py-2 rounded-xl text-sm">Compose</Link>
         </>

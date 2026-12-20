@@ -47,7 +47,7 @@ const HeroSection = ({ featured = [] }) => {
                     </span>
                     <span className="flex items-center space-x-1 text-xs text-gray-200">
                       <TrendingUp className="w-3 h-3" />
-                      <span>Trending</span>
+                      <span>Originals</span>
                     </span>
                   </div>
                   <h2 className="font-display font-bold text-2xl sm:text-3xl lg:text-4xl text-white leading-tight text-balance mb-3">

@@ -6,7 +6,7 @@ import { rowToApp } from '@/lib/db-mapper';
 import { toggleBookmark, toggleLike } from '../services/articles';
 import { setAuthCookies, clearAuthCookies, readAuthCaps } from '../lib/auth-cookies';
 import { hasCompleteProfile } from '@/lib/profile-fields';
-import { boardRoleFromLabel, capsForProfile, defaultAccessRoles, readAccessRoles } from '@/lib/access-roles';
+import { boardRoleFromLabel, canManageDeskKeys, capsForProfile, defaultAccessRoles, isStaffAccount, readAccessRoles } from '@/lib/access-roles';
 import logger from '../utils/logger';
 
 const AuthContext = createContext(null);
@@ -325,6 +325,8 @@ export const AuthProvider = ({ children }) => {
     isProfileComplete: hasCompleteProfile(userProfile),
     caps: [...caps],
     isAdmin: caps.has('admin'),
+    isStaff: isStaffAccount(caps),
+    canManageDeskKeys: canManageDeskKeys(caps),
     isContentWriter: caps.has('editorial') || caps.has('admin'),
     isContributor: caps.has('contributor') || caps.has('admin'),
     isVlogger: caps.has('vlogger') || caps.has('admin'),

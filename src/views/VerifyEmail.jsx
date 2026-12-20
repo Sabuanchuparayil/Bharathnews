@@ -16,7 +16,7 @@ function safeNext(value) {
 }
 
 export default function VerifyEmail() {
-  const { user, userProfile, loading, logout, refreshUserProfile } = useAuth();
+  const { user, userProfile, loading, accessReady, isStaff, logout, refreshUserProfile } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNext(searchParams.get('next'));
@@ -26,13 +26,13 @@ export default function VerifyEmail() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    if (loading || !user || !userProfile) return;
+    if (loading || !accessReady || !user || !userProfile) return;
     if (EMAIL_VERIFICATION_ENABLED && userProfile.emailVerified !== true) return;
-    const dest = hasCompleteProfile(userProfile)
+    const dest = isStaff || hasCompleteProfile(userProfile)
       ? next
       : `/complete-profile?next=${encodeURIComponent(next)}`;
     router.replace(dest);
-  }, [loading, user, userProfile, next, router]);
+  }, [loading, accessReady, user, userProfile, isStaff, next, router]);
 
   const sendCode = async () => {
     setSending(true);
@@ -63,7 +63,7 @@ export default function VerifyEmail() {
       if (!res.ok) throw new Error(data.error || 'Could not verify that code.');
       const profile = await refreshUserProfile();
       toast.success('Email verified.');
-      const dest = hasCompleteProfile(profile)
+      const dest = isStaff || hasCompleteProfile(profile)
         ? next
         : `/complete-profile?next=${encodeURIComponent(next)}`;
       router.replace(dest);
