@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { resolvePublicOrigin } from '@/lib/site-url';
 
 function sanitizeNext(nextPath) {
   if (!nextPath || typeof nextPath !== 'string') return '/dashboard';
@@ -12,7 +13,8 @@ function sanitizeNext(nextPath) {
 }
 
 export async function GET(request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = resolvePublicOrigin(request);
   const code = searchParams.get('code');
   const next = sanitizeNext(searchParams.get('next'));
 
