@@ -14,6 +14,13 @@ export function getSiteUrl() {
 /** Resolved at build time from NEXT_PUBLIC_SITE_URL or www default. */
 export const SITE_URL = getSiteUrl();
 
+/** Vanity creator portfolio URL on the apex domain (301s to /@slug on www). */
+export function creatorVanityOrigin(slug) {
+  const handle = String(slug || '').trim();
+  if (!handle) return '';
+  return `https://${handle}.${SITE_APEX_HOST}`;
+}
+
 function firstHeader(request, name) {
   return request.headers.get(name)?.split(',')[0]?.trim() || '';
 }

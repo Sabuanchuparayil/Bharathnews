@@ -110,6 +110,9 @@ export async function GET(request) {
       fonts: fontData
         ? [{ name: fontName, data: fontData, weight: lang === 'ml' ? 400 : 700, style: 'normal' }]
         : undefined,
+      headers: {
+        'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+      },
     },
   );
 }

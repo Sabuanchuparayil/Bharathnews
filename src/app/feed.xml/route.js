@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { SITE_URL } from '@/lib/site-url';
 import { getDirectSocialImageUrl } from '@/utils/articleImages';
+import { publicCoverAbsoluteUrl } from '@/lib/public-cover';
 
 function escapeXml(str) {
   if (!str) return '';
@@ -14,6 +15,8 @@ function escapeXml(str) {
 
 function getProxiedImageUrl(imageUrl) {
   if (!imageUrl) return '';
+  const siteCover = publicCoverAbsoluteUrl(imageUrl, SITE_URL);
+  if (siteCover && siteCover !== imageUrl) return siteCover;
   if (imageUrl.startsWith(SITE_URL)) return imageUrl;
   return `${SITE_URL}/_next/image?url=${encodeURIComponent(imageUrl)}&w=1200&q=80`;
 }

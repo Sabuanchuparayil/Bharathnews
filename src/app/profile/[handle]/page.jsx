@@ -1,5 +1,5 @@
 import CreatorProfile from '@/views/CreatorProfile';
-import { getCreatorProfileBySlugServer } from '@/services/articles-server';
+import { getCreatorProfileBySlugServer, listPublishedCreatorPostsByAuthorServer } from '@/services/articles-server';
 import { siteMetadata, safeJsonLd } from '@/lib/metadata';
 import { SITE_URL } from '@/lib/site-url';
 import { notFound } from 'next/navigation';
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }) {
     title: `@${profile.slug} | ${profile.displayName}`,
     description: profile.tagline || profile.bio || `${profile.displayName} on The Bharath News`,
     path: `/@${profile.slug}`,
-    image: profile.photoURL,
+    image: profile.coverImage || profile.photoURL,
   });
 }
 
@@ -22,6 +22,7 @@ export default async function CreatorProfilePage({ params }) {
   const { handle } = await params;
   const profile = await getCreatorProfileBySlugServer(handle);
   if (!profile) notFound();
+  const initialPosts = await listPublishedCreatorPostsByAuthorServer(handle);
   const sameAs = Object.values(profile.socialLinks || {}).filter(url => typeof url === 'string' && url.startsWith('http'));
   const place = profile.location || [profile.city, profile.country].filter(Boolean).join(', ');
   const person = {
@@ -38,7 +39,7 @@ export default async function CreatorProfilePage({ params }) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(person) }} />
-      <CreatorProfile username={handle} initialProfile={profile} />
+      <CreatorProfile username={handle} initialProfile={profile} initialPosts={initialPosts} />
     </>
   );
 }

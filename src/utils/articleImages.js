@@ -1,5 +1,7 @@
 /** Article image resolution — unique thumbnails, reject generic publisher defaults. */
 
+import { publicCoverPath } from '../lib/public-cover';
+
 /** Branded last-resort fallback — always loads from our domain. */
 export const LOCAL_PLACEHOLDER = '/logo-mark.png';
 
@@ -257,7 +259,7 @@ export function resolveArticleImage(article) {
   if (url && typeof url === 'string') {
     if (url.startsWith('/')) return url;
     if (url.startsWith('http') && !isGenericPublisherImage(url) && !isStoredPlaceholderImage(url)) {
-      return url;
+      return publicCoverPath(url);
     }
   }
   return getUniqueFallbackImage(article?.slug || article?.title || '', article?.category);
@@ -275,6 +277,11 @@ export function isRealArticleImage(url) {
 /** Direct HTTPS URL for RSS/social crawlers — never use Next.js image proxy. */
 export function getDirectSocialImageUrl(imageUrl, siteUrl = '') {
   if (!isRealArticleImage(imageUrl)) return '';
+  const siteCover = publicCoverPath(imageUrl);
+  if (typeof siteCover === 'string' && siteCover.startsWith('/')) {
+    const base = (siteUrl || '').replace(/\/$/, '');
+    return base ? `${base}${siteCover}` : '';
+  }
   if (imageUrl.startsWith('/')) {
     const base = (siteUrl || '').replace(/\/$/, '');
     return base ? `${base}${imageUrl}` : '';

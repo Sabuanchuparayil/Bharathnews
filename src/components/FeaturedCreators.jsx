@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { Users, BadgeCheck } from 'lucide-react';
 import { getFeaturedCreators } from '../services/creator';
 
-const FeaturedCreators = () => {
-  const [creators, setCreators] = useState([]);
+const FeaturedCreators = ({ creators: initialCreators = null }) => {
+  const [creators, setCreators] = useState(initialCreators ?? []);
 
   useEffect(() => {
+    if (initialCreators) return;
     getFeaturedCreators(6).then(setCreators).catch(() => {});
-  }, []);
+  }, [initialCreators]);
 
   if (creators.length === 0) return null;
 

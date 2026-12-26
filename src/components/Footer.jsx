@@ -13,6 +13,7 @@ const FOOTER_NEWS_LINKS = [
   { path: '/classifieds', title: 'Classifieds' },
   { path: '/guides', title: 'NRI Guides' },
   { path: '/pravasi', title: 'Pravasi Jaalakam' },
+  { path: '/kids', title: 'Kids Corner' },
   { path: '/events', title: 'Events' },
 ];
 

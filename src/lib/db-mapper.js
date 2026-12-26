@@ -1,6 +1,7 @@
 /** Map DB snake_case rows to app camelCase (Firestore-compatible shape). */
 
 import { resolveArticleImage } from '../utils/articleImages';
+import { publicCoverPath } from './public-cover';
 
 const FIELD_MAP = {
   full_content: 'fullContent',
@@ -108,6 +109,8 @@ export function rowToApp(row) {
     }
   }
   out.imageUrl = resolveArticleImage(out);
+  if (out.coverImage) out.coverImage = publicCoverPath(out.coverImage);
+  if (out.photoURL) out.photoURL = publicCoverPath(out.photoURL);
   return out;
 }
 

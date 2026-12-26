@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { SITE_APEX_HOST, SITE_CANONICAL_HOST } from '@/lib/site-url';
+import { parseCreatorVanityHost } from '@/lib/creator-slugs';
 import { VALID_ROLES } from '@/lib/roles';
 import { capsForProfile, capsForRole, defaultAccessRoles, fallbackCaps, fetchAccessRolesPublic } from '@/lib/access-roles';
 import { EMAIL_VERIFICATION_ENABLED } from '@/lib/email-verification';
 
-const AUTH_REQUIRED = ['/dashboard', '/settings', '/bookmarks', '/creator', '/employer', '/jobs/post', '/jobs/my', '/classifieds/post', '/classifieds/my'];
+const AUTH_REQUIRED = ['/dashboard', '/settings', '/bookmarks', '/creator', '/kids/submit', '/employer', '/jobs/post', '/jobs/my', '/classifieds/post', '/classifieds/my'];
 const ADMIN_PREFIX = '/admin';
 
 function requiresAuth(pathname) {
@@ -94,6 +95,18 @@ function shouldStripTrackingParams(name) {
   return name === 'fbclid' || name === 'gclid' || name === 'mc_cid' || name === 'mc_eid';
 }
 
+function redirectCreatorVanity(request, host) {
+  const slug = parseCreatorVanityHost(host, SITE_APEX_HOST);
+  if (!slug) return null;
+  const url = request.nextUrl.clone();
+  url.hostname = SITE_CANONICAL_HOST;
+  url.protocol = 'https:';
+  url.port = '';
+  const extraPath = url.pathname === '/' ? '' : url.pathname;
+  url.pathname = `/@${slug}${extraPath}`;
+  return NextResponse.redirect(url, 301);
+}
+
 export async function middleware(request) {
   const host = request.headers.get('host')?.split(':')[0]?.toLowerCase();
   const isLocal = !host || host === 'localhost' || host.startsWith('127.') || host.startsWith('192.168.');
@@ -127,6 +140,8 @@ export async function middleware(request) {
   }
 
   if (host && host !== SITE_CANONICAL_HOST && host !== 'localhost' && !host.startsWith('192.168.') && !host.startsWith('127.')) {
+    const vanityRedirect = redirectCreatorVanity(request, host);
+    if (vanityRedirect) return vanityRedirect;
     const url = request.nextUrl.clone();
     url.hostname = SITE_CANONICAL_HOST;
     url.protocol = 'https:';

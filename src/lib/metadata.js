@@ -1,5 +1,6 @@
 import { SITE_URL } from '@/lib/site-url';
 import { isStoredPlaceholderImage } from '@/utils/articleImages';
+import { publicCoverAbsoluteUrl } from '@/lib/public-cover';
 import { articleModifiedIso, articlePublishedIso, formatArticleDateDubai } from '@/utils/articleDates';
 const SITE_NAME = 'The Bharath News';
 
@@ -14,7 +15,7 @@ function getAccessibleImageUrl(imageUrl) {
   if (imageUrl.startsWith(SITE_URL)) return imageUrl;
   if (imageUrl.startsWith('/')) return `${SITE_URL}${imageUrl}`;
   // Direct HTTPS URL for social crawlers (Facebook/Telegram) — avoids Next.js proxy cache collisions
-  if (imageUrl.startsWith('https://')) return imageUrl;
+  if (imageUrl.startsWith('https://')) return publicCoverAbsoluteUrl(imageUrl, SITE_URL);
   if (imageUrl.startsWith('http://')) return imageUrl.replace(/^http:\/\//, 'https://');
   return DEFAULT_OG_IMAGE;
 }
@@ -159,9 +160,9 @@ export function articleJsonLd(article, options = {}) {
   const authorName = (article.author || '').trim();
   const authorSlug = String(article.authorSlug || '').trim();
   const storedImage = String(article.imageUrl || '');
-  const heroUrl = storedImage.startsWith('https://') && storedImage.includes('/storage/v1/object/public/')
-    ? storedImage
-    : (article.imageUrl ? getAccessibleImageUrl(article.imageUrl) : `${SITE_URL}/og-default.png`);
+  const heroUrl = storedImage
+    ? getAccessibleImageUrl(publicCoverAbsoluteUrl(storedImage, SITE_URL) || storedImage)
+    : `${SITE_URL}/og-default.png`;
   const imageObject = {
     '@type': 'ImageObject',
     url: heroUrl,

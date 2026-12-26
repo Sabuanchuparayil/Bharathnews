@@ -17,6 +17,7 @@ import {
   validateProfileDetails,
 } from '@/lib/profile-fields';
 import { ensureCreatorProfile, saveAccountProfile, updateCreatorProfile } from '../services/creator';
+import { DISPLAY_NAME_MAX, DISPLAY_NAME_MIN, updateOwnProfile, uploadProfileImage } from '../services/account';
 
 const SOCIALS = [
   ['youtube', 'YouTube'],
@@ -39,8 +40,10 @@ export default function EditCreatorProfile() {
   const [website, setWebsite] = useState('');
   const [coverImage, setCoverImage] = useState('');
   const [socials, setSocials] = useState({});
+  const [photoURL, setPhotoURL] = useState('');
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const seeded = useRef(false);
 
   useEffect(() => {
@@ -55,7 +58,8 @@ export default function EditCreatorProfile() {
       const country = splitChoice(userProfile?.country || profile.country, COUNTRY_OPTIONS);
       const nationality = splitChoice(userProfile?.nationality, NATIONALITY_OPTIONS);
       setSlug(profile.slug);
-      setDisplayName(profile.displayName || '');
+      setDisplayName(profile.displayName || userProfile?.displayName || '');
+      setPhotoURL(profile.photoURL || userProfile?.photoURL || '');
       setBio(profile.bio || '');
       setTagline(profile.tagline || '');
       setWebsite(profile.website || '');
@@ -95,6 +99,11 @@ export default function EditCreatorProfile() {
       toast.error('Website must start with http:// or https://.');
       return;
     }
+    const name = displayName.trim();
+    if (name.length < DISPLAY_NAME_MIN || name.length > DISPLAY_NAME_MAX) {
+      toast.error(`Display name must be ${DISPLAY_NAME_MIN}-${DISPLAY_NAME_MAX} characters.`);
+      return;
+    }
     const badSocial = SOCIALS.find(([key]) => socials[key] && !isHttpUrl(socials[key]));
     if (badSocial) {
       toast.error(`${badSocial[1]} link must start with http:// or https://.`);
@@ -108,8 +117,11 @@ export default function EditCreatorProfile() {
     setSaving(true);
     try {
       const userId = user.id || user.uid;
+      await updateOwnProfile(userId, { displayName: name, photoURL: photoURL.trim() });
       await saveAccountProfile(userId, parsed.value);
       await updateCreatorProfile(slug, {
+        displayName: name,
+        photoURL: photoURL.trim(),
         bio: bio.trim(),
         tagline: tagline.trim(),
         website: website.trim(),
@@ -168,8 +180,50 @@ export default function EditCreatorProfile() {
         <div className="glass-card-solid rounded-2xl p-6 space-y-4">
           <h2 className="font-display font-bold text-lg">Public profile</h2>
           <div>
-            <label className="block text-sm font-medium mb-1.5">Display name</label>
-            <input value={displayName} readOnly className={`${fieldClass} opacity-70`} />
+            <label htmlFor="display-name" className="block text-sm font-medium mb-1.5">Display name</label>
+            <input
+              id="display-name"
+              value={displayName}
+              maxLength={DISPLAY_NAME_MAX}
+              onChange={e => setDisplayName(e.target.value)}
+              className={fieldClass}
+              required
+            />
+          </div>
+          <div>
+            <p className="block text-sm font-medium mb-1.5">Profile photo</p>
+            <div className="flex items-center gap-4">
+              {photoURL ? (
+                <img src={photoURL} alt="" className="w-16 h-16 rounded-xl object-cover border border-gray-200 dark:border-gray-700" />
+              ) : (
+                <div className="w-16 h-16 rounded-xl bg-brand-100 flex items-center justify-center font-bold text-brand-700">
+                  {displayName?.[0] || '?'}
+                </div>
+              )}
+              <label className="btn-secondary px-4 py-2 rounded-xl text-sm cursor-pointer">
+                {uploadingPhoto ? 'Uploading…' : 'Upload photo'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={uploadingPhoto}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingPhoto(true);
+                    try {
+                      const url = await uploadProfileImage(file);
+                      setPhotoURL(url);
+                      toast.success('Photo uploaded. Save profile to apply.');
+                    } catch (err) {
+                      toast.error(err.message || 'Upload failed.');
+                    }
+                    setUploadingPhoto(false);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
           </div>
           <div>
             <label htmlFor="tagline" className="block text-sm font-medium mb-1.5">Tagline</label>

@@ -81,6 +81,25 @@ export async function getCreatorProfileBySlugServer(slug) {
   return serializeDoc(rowToApp(data));
 }
 
+export async function listPublishedCreatorPostsByAuthorServer(authorSlug, limit = 50) {
+  if (!authorSlug) return [];
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('creator_posts')
+      .select('*')
+      .eq('author_slug', authorSlug)
+      .eq('status', 'published')
+      .or('visibility.eq.public,visibility.is.null')
+      .order('published_at', { ascending: false })
+      .limit(limit);
+    if (error) return [];
+    return (data || []).map(row => serializeDoc(rowToApp(row)));
+  } catch {
+    return [];
+  }
+}
+
 export async function getCreatorPostServer(postId) {
   const supabase = await getSupabaseServer();
   const { data } = await supabase.from('creator_posts').select('*').eq('id', postId).maybeSingle();

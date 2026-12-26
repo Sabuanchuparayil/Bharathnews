@@ -10,6 +10,7 @@ import { sessionUserId } from '@/lib/session-user';
 import { getMyCreatorPosts, ensureCreatorProfile, checkRevenueShareEligibility } from '../services/creator';
 import { getCategoryLabel } from '../utils/categoryColors';
 import { pravasiPublicPath } from '@/lib/pravasi';
+import { creatorVanityOrigin } from '@/lib/site-url';
 
 const STATUS_STYLES = {
   draft: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
@@ -79,11 +80,16 @@ const CreatorSpace = () => {
         <div>
           <h1 className="font-display font-bold text-3xl text-gray-900 dark:text-white">Creator Space</h1>
           {profile && (
-            <p className="text-gray-500 mt-1">
-              <Link href={`/@${profile.slug}`} className="text-brand-600 hover:underline">{'@' + profile.slug}</Link>
-              <span className="mx-2">·</span>
-              <Link href="/creator/profile/edit" className="text-brand-600 hover:underline">Edit profile</Link>
-            </p>
+            <div className="text-gray-500 mt-1 text-sm space-y-0.5">
+              <p>
+                <Link href={`/@${profile.slug}`} className="text-brand-600 hover:underline">{'@' + profile.slug}</Link>
+                <span className="mx-2">·</span>
+                <Link href="/creator/profile/edit" className="text-brand-600 hover:underline">Edit profile</Link>
+              </p>
+              <p className="text-xs text-gray-400 break-all">
+                Portfolio: {creatorVanityOrigin(profile.slug)} → /@{profile.slug}
+              </p>
+            </div>
           )}
         </div>
         <div className="flex items-center gap-2">

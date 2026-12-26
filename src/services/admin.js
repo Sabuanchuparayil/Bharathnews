@@ -128,6 +128,28 @@ export async function moderateCreatorPost(postId, { approved, feedback } = {}) {
   });
 }
 
+export async function unpublishCreatorPost(postId, { feedback } = {}) {
+  if (!postId || typeof postId !== 'string') throw new Error('Invalid post.');
+  return adminFetch('/api/admin/moderation', {
+    method: 'POST',
+    body: { kind: 'post', id: postId, unpublish: true, feedback: feedback || '' },
+  });
+}
+
+export async function moderateKidsSubmission(submissionId, { approved, feedback, unpublish } = {}) {
+  if (!submissionId || typeof submissionId !== 'string') throw new Error('Invalid submission.');
+  return adminFetch('/api/admin/moderation', {
+    method: 'POST',
+    body: {
+      kind: 'kids',
+      id: submissionId,
+      approved: approved === true,
+      unpublish: unpublish === true,
+      feedback: feedback || '',
+    },
+  });
+}
+
 /**
  * Admin user directory. Goes through a server route because row-level security only lets a
  * browser session read its own `users` row; search and status filters run server-side.

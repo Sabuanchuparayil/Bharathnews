@@ -246,10 +246,11 @@ const Home = ({ initialFeed = null }) => {
 
       {showHomeSections && (
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 mt-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { href: '/guides', title: 'NRI guides', text: 'Passport, PCC, accounts, and school papers.' },
               { href: '/pravasi', title: 'Pravasi Jaalakam', text: 'Stories and poems from Gulf Malayalis.' },
+              { href: '/kids', title: 'Kids Corner', text: 'Young artists and writers from our community—ad-free.' },
               { href: '/events', title: 'Gulf events', text: 'Onam, Vishu, and parish gatherings.' },
             ].map(item => (
               <Link

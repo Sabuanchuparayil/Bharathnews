@@ -35,6 +35,15 @@ const Privacy = () => (
       <p>
         We may share articles and content to our social media channels (Facebook, Telegram, Instagram) as part of our publishing workflow. If you interact with our content on these platforms, their respective privacy policies apply. We do not collect personal data from social media interactions unless you voluntarily engage with our platform directly.
       </p>
+      <h2 className="font-display font-bold text-xl text-gray-900 dark:text-white pt-2">Kids Corner</h2>
+      <p>
+        Kids Corner is submitted by parents or guardians on behalf of children. We do not offer child accounts.
+        When a submission is published, we display only the child&apos;s first name and age band together with the creative work;
+        we do not publish school names, phone numbers, or full addresses.
+        Parents may request removal of published work via the Kids Corner submission page or by emailing{' '}
+        <a href="mailto:privacy@thebharathnews.com" className="text-brand-600 dark:text-brand-400 hover:underline">privacy@thebharathnews.com</a>.
+        We do not sell data about children and we use parent account information only to moderate and manage submissions.
+      </p>
       <h2 className="font-display font-bold text-xl text-gray-900 dark:text-white pt-2">Data Retention &amp; Security</h2>
       <p>We retain personal data only as long as necessary and use reasonable measures to protect it. No method of transmission over the internet is fully secure.</p>
       <h2 className="font-display font-bold text-xl text-gray-900 dark:text-white pt-2">Data Deletion</h2>

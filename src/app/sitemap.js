@@ -36,6 +36,7 @@ export default async function sitemap() {
     { url: `${SITE_URL}/money/gold-rate-today`, lastModified: new Date(), changeFrequency: 'hourly', priority: 0.9 },
     { url: `${SITE_URL}/guides`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE_URL}/pravasi`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${SITE_URL}/kids`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.55 },
     { url: `${SITE_URL}/events`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.6 },
   ];
 
@@ -136,6 +137,28 @@ export default async function sitemap() {
     console.error('[sitemap] Failed to fetch Pravasi posts:', err.message);
   }
 
+  let kidsPages = [];
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data } = await supabase
+      .from('kids_submissions')
+      .select('slug, published_at')
+      .eq('status', 'published')
+      .is('takedown_requested_at', null)
+      .order('published_at', { ascending: false })
+      .limit(500);
+    kidsPages = (data || [])
+      .filter(row => row.slug)
+      .map(row => ({
+        url: `${SITE_URL}/kids/${row.slug}`,
+        lastModified: row.published_at ? new Date(row.published_at) : new Date(),
+        changeFrequency: 'weekly',
+        priority: 0.5,
+      }));
+  } catch (err) {
+    console.error('[sitemap] Failed to fetch Kids Corner pieces:', err.message);
+  }
+
   let creatorPages = [];
   try {
     const supabase = getSupabaseAdmin();
@@ -190,6 +213,7 @@ export default async function sitemap() {
     ...feedPages,
     ...guidePages,
     ...pravasiPages,
+    ...kidsPages,
     ...creatorPages,
     ...staffPages,
     ...articlePages,

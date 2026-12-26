@@ -76,6 +76,12 @@ const nextConfig = {
         ],
       },
       {
+        source: '/api/cover',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, s-maxage=31536000, immutable' },
+        ],
+      },
+      {
         source: '/article/:slug',
         headers: [
           ...securityHeaders,

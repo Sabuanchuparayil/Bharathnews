@@ -23,32 +23,42 @@ const TABS = [
   { id: 'video', label: 'Videos' },
 ];
 
-const CreatorProfile = ({ username: usernameProp, initialProfile = null }) => {
+const CreatorProfile = ({ username: usernameProp, initialProfile = null, initialPosts = null }) => {
   const username = usernameProp;
   const { user } = useAuth();
   const [profile, setProfile] = useState(initialProfile);
-  const [posts, setPosts] = useState([]);
+  const [posts, setPosts] = useState(() => initialPosts ?? []);
   const [activeTab, setActiveTab] = useState('all');
   const [following, setFollowing] = useState(false);
   const [loading, setLoading] = useState(!initialProfile);
 
   useEffect(() => {
+    let cancelled = false;
     const load = async () => {
       if (!initialProfile) setLoading(true);
       const p = initialProfile || await getCreatorProfileBySlug(username);
+      if (cancelled) return;
       setProfile(p);
       if (p) {
-        const allPosts = await getCreatorPostsByAuthor(username);
-        setPosts(allPosts.filter(post => post.visibility !== 'private' || post.authorId === user?.uid));
-        if (user) {
+        if (initialPosts) {
+          const viewerId = user?.id || user?.uid;
+          setPosts(initialPosts.filter(post => post.visibility !== 'private' || post.authorId === viewerId));
+        } else {
+          const allPosts = await getCreatorPostsByAuthor(username);
+          if (!cancelled) {
+            setPosts(allPosts.filter(post => post.visibility !== 'private' || post.authorId === user?.uid));
+          }
+        }
+        if (user && !cancelled) {
           const f = await isFollowing(sessionUserId(user), username);
-          setFollowing(f);
+          if (!cancelled) setFollowing(f);
         }
       }
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     };
     load();
-  }, [username, user, initialProfile]);
+    return () => { cancelled = true; };
+  }, [username, user, initialProfile, initialPosts]);
 
   const handleFollow = async () => {
     if (!user) { toast.info('Sign in to follow creators'); return; }

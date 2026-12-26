@@ -1,4 +1,6 @@
+import { revalidatePath } from 'next/cache';
 import { rowsToApp } from '@/lib/db-mapper';
+import { rowsToKidsSubmissions } from '@/lib/kids-mapper';
 import { slugify } from '@/utils/slugify';
 import { CREATOR_ROLE_SET as CREATOR_ROLES } from '@/lib/roles';
 import { SOURCE_CATEGORY_IDS } from '@/config/category-taxonomy';
@@ -265,6 +267,142 @@ export async function moderatePost(supabase, { id, approved, feedback }) {
   return { ok: true, notify: null };
 }
 
+function refreshCommunityPages() {
+  try {
+    for (const path of ['/', '/pravasi', '/community', '/sitemap.xml']) {
+      revalidatePath(path);
+    }
+  } catch (err) {
+    console.error('[moderation] revalidate failed:', err?.message || err);
+  }
+}
+
+export async function unpublishPost(supabase, { id, feedback }) {
+  const { data: postRow, error } = await supabase.from('creator_posts').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message || 'Could not load the post.');
+  if (!postRow) {
+    const missing = new Error('Post not found.');
+    missing.status = 404;
+    throw missing;
+  }
+  if (postRow.status !== 'published') {
+    const invalid = new Error('Only a published community piece can be unpublished.');
+    invalid.status = 400;
+    throw invalid;
+  }
+
+  const now = new Date().toISOString();
+  const { error: updateError } = await supabase.from('creator_posts').update({
+    status: 'unpublished',
+    moderation_feedback: feedback || postRow.moderation_feedback || '',
+    updated_at: now,
+  }).eq('id', id).eq('status', 'published');
+  if (updateError) throw new Error(updateError.message || 'Could not unpublish the post.');
+
+  const articlePatch = { editorial_status: 'unpublished', unpublished_at: now };
+  let articleUpdate = await supabase
+    .from('articles')
+    .update(articlePatch)
+    .eq('creator_post_id', id)
+    .eq('editorial_status', 'published');
+  if (articleUpdate.error && /unpublished_at/i.test(articleUpdate.error.message || '')) {
+    articleUpdate = await supabase
+      .from('articles')
+      .update({ editorial_status: 'unpublished' })
+      .eq('creator_post_id', id)
+      .eq('editorial_status', 'published');
+  }
+  if (articleUpdate.error) throw new Error(articleUpdate.error.message || 'Could not unpublish the matching article.');
+
+  if (postRow.author_slug && postRow.slug) {
+    const slug = `${postRow.author_slug}-${postRow.slug}`;
+    let slugUpdate = await supabase
+      .from('articles')
+      .update(articlePatch)
+      .eq('slug', slug)
+      .eq('is_citizen_content', true)
+      .eq('editorial_status', 'published');
+    if (slugUpdate.error && /unpublished_at/i.test(slugUpdate.error.message || '')) {
+      slugUpdate = await supabase
+        .from('articles')
+        .update({ editorial_status: 'unpublished' })
+        .eq('slug', slug)
+        .eq('is_citizen_content', true)
+        .eq('editorial_status', 'published');
+    }
+    if (slugUpdate.error) throw new Error(slugUpdate.error.message || 'Could not unpublish the matching article.');
+  }
+
+  if (postRow.author_slug) {
+    const { data: profile } = await supabase
+      .from('creator_profiles')
+      .select('post_count')
+      .eq('slug', postRow.author_slug)
+      .maybeSingle();
+    await supabase.from('creator_profiles').update({
+      post_count: Math.max(0, (profile?.post_count || 0) - 1),
+    }).eq('slug', postRow.author_slug);
+  }
+
+  refreshCommunityPages();
+  return { ok: true, notify: null };
+}
+
+async function uniqueKidsSlug(supabase, title) {
+  let base = slugify(title) || 'kids-work';
+  let candidate = base;
+  let suffix = 1;
+  while (suffix < 50) {
+    const { data } = await supabase
+      .from('kids_submissions')
+      .select('id')
+      .eq('slug', candidate)
+      .eq('status', 'published')
+      .maybeSingle();
+    if (!data) return candidate;
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+export async function moderateKidsSubmission(supabase, { id, approved, feedback, unpublish = false }) {
+  const { data: row, error } = await supabase.from('kids_submissions').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message || 'Could not load the submission.');
+  if (!row) {
+    const missing = new Error('Submission not found.');
+    missing.status = 404;
+    throw missing;
+  }
+
+  if (unpublish) {
+    const { error: updateError } = await supabase.from('kids_submissions').update({
+      status: 'unpublished',
+      published_at: null,
+      slug: null,
+      moderation_feedback: feedback || row.moderation_feedback || '',
+      updated_at: new Date().toISOString(),
+    }).eq('id', id);
+    if (updateError) throw new Error(updateError.message || 'Could not unpublish.');
+    return { ok: true };
+  }
+
+  const slug = approved ? (row.slug || await uniqueKidsSlug(supabase, row.title)) : null;
+  const { error: updateError } = await supabase.from('kids_submissions').update({
+    status: approved ? 'published' : 'rejected',
+    slug: approved ? slug : null,
+    moderation_feedback: feedback || '',
+    published_at: approved ? new Date().toISOString() : null,
+    updated_at: new Date().toISOString(),
+  }).eq('id', id);
+  if (updateError) throw new Error(updateError.message || 'Could not update the submission.');
+  return { ok: true };
+}
+
 export function mapRows(rows) {
   return rowsToApp(rows || []);
+}
+
+export function mapKidsRows(rows) {
+  return rowsToKidsSubmissions(rows || []);
 }

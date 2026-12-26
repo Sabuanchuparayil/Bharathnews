@@ -12,7 +12,7 @@ import { useAuth } from '../context/AuthContext';
 
 const COMMUNITY_FEED_NAMES = ['Indian Express', 'The Hindu', 'NDTV'];
 
-const Community = () => {
+const Community = ({ featuredCreators = [] }) => {
   const { isCreator, isContentWriter } = useAuth();
   const communityFeed = RSS_FEEDS.find(f => COMMUNITY_FEED_NAMES.includes(f.name)) || RSS_FEEDS[0];
   const fallbackUrls = RSS_FEEDS
@@ -50,7 +50,7 @@ const Community = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-8">
-          <FeaturedCreators />
+          <FeaturedCreators creators={featuredCreators} />
 
           {isContentWriter && <SocialMediaPosting />}
 

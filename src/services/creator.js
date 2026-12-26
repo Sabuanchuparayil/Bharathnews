@@ -3,6 +3,7 @@
 import { getSupabaseBrowser } from '@/lib/supabase-client';
 import { rowToApp, rowsToApp } from '@/lib/db-mapper';
 import { slugify } from '../utils/slugify';
+import { isReservedCreatorSlug } from '@/lib/creator-slugs';
 import { CREATOR_ROLES } from '@/lib/roles';
 import { canSubmitCommunity, capsForProfile, readAccessRoles } from '@/lib/access-roles';
 
@@ -57,9 +58,10 @@ export const reviewRoleApplication = async (applicationId, { approved, feedback 
 
 export const generateUsername = async (displayName, email) => {
   let base = slugify(displayName) || slugify((email || '').split('@')[0]) || 'creator';
+  if (isReservedCreatorSlug(base)) base = `${base}-creator`;
   let candidate = base;
   let suffix = 1;
-  while (await getCreatorProfileBySlug(candidate)) {
+  while (isReservedCreatorSlug(candidate) || await getCreatorProfileBySlug(candidate)) {
     candidate = `${base}${suffix}`;
     suffix += 1;
   }
@@ -196,6 +198,8 @@ export const updateCreatorProfile = async (slug, updates) => {
     country: 'country',
     city: 'city',
     profession: 'profession',
+    displayName: 'display_name',
+    photoURL: 'photo_url',
   };
   Object.entries(fields).forEach(([key, column]) => {
     if (updates[key] !== undefined) row[column] = updates[key];

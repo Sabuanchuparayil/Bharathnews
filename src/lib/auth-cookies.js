@@ -48,4 +48,4 @@ export function clearAuthCookies() {
 }
 
 export { ADMIN_ROLES, VALID_ROLES as VALID_ROLE_SET };
-export const AUTH_REQUIRED_PREFIXES = ['/dashboard', '/settings', '/bookmarks', '/creator', '/employer', '/jobs/post', '/jobs/my', '/classifieds/post', '/classifieds/my'];
+export const AUTH_REQUIRED_PREFIXES = ['/dashboard', '/settings', '/bookmarks', '/creator', '/kids/submit', '/employer', '/jobs/post', '/jobs/my', '/classifieds/post', '/classifieds/my'];

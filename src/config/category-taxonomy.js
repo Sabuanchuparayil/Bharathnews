@@ -116,6 +116,7 @@ export const HEADER_NAV = [
   { path: '/classifieds', label: 'Classifieds', sectionId: null, navTier: 'secondary' },
   { path: '/guides', label: 'Guides', sectionId: null, navTier: 'secondary' },
   { path: '/pravasi', label: 'Pravasi', sectionId: null, navTier: 'secondary' },
+  { path: '/kids', label: 'Kids Corner', sectionId: null, navTier: 'secondary' },
 ];
 
 /** Mobile bottom nav */

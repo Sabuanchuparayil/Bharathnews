@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CATEGORIES, CREATOR_CONTENT_TYPES } from '../config/feeds.config';
+import ProfileCoverPicker from './ProfileCoverPicker';
 
 const ContentEditor = ({ form, onChange, isVlogger }) => {
   const availableTypes = isVlogger
@@ -96,14 +97,8 @@ const ContentEditor = ({ form, onChange, isVlogger }) => {
       </div>
 
       <div>
-        <label className="block text-sm font-medium mb-1.5">Cover Image URL (optional)</label>
-        <input
-          type="url"
-          value={form.coverImage}
-          onChange={e => onChange('coverImage', e.target.value)}
-          className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm"
-          placeholder="https://..."
-        />
+        <p className="block text-sm font-medium mb-1.5">Cover image (optional)</p>
+        <ProfileCoverPicker imageUrl={form.coverImage} onChange={value => onChange('coverImage', value)} />
       </div>
 
       <div>
