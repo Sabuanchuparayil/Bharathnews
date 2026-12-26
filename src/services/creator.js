@@ -4,6 +4,7 @@ import { getSupabaseBrowser } from '@/lib/supabase-client';
 import { rowToApp, rowsToApp } from '@/lib/db-mapper';
 import { slugify } from '../utils/slugify';
 import { CREATOR_ROLES } from '@/lib/roles';
+import { canSubmitCommunity, capsForProfile, readAccessRoles } from '@/lib/access-roles';
 
 function sb() {
   const client = getSupabaseBrowser();
@@ -86,9 +87,85 @@ export const upsertCreatorProfile = async (userId, data) => {
     updated_at: new Date().toISOString(),
   };
 
-  await supabase.from('creator_profiles').upsert(payload);
+  const { error } = await supabase.from('creator_profiles').upsert(payload);
+  if (error) throw error;
   const { data: saved } = await supabase.from('creator_profiles').select('*').eq('slug', data.slug).single();
   return rowToApp(saved);
+};
+
+const insertCreatorProfile = async (userId, data) => {
+  const supabase = sb();
+  const { error } = await supabase.from('creator_profiles').insert({
+    user_id: userId,
+    slug: data.slug,
+    display_name: data.displayName || '',
+    photo_url: data.photoURL || '',
+    bio: '',
+    cover_image: '',
+    role: data.role || 'contributor',
+    social_links: {},
+    verified: false,
+  });
+  if (error) throw error;
+  const { data: saved, error: readError } = await supabase
+    .from('creator_profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('slug', data.slug)
+    .maybeSingle();
+  if (readError) throw readError;
+  return saved ? rowToApp(saved) : null;
+};
+
+async function accountCanSubmitCommunity(userId, role) {
+  const supabase = sb();
+  const [{ data: seat, error: seatError }, catalog] = await Promise.all([
+    supabase.from('staff_profiles').select('title, is_active').eq('user_id', userId).maybeSingle(),
+    readAccessRoles(supabase),
+  ]);
+  if (seatError) throw seatError;
+  const caps = capsForProfile(catalog, {
+    role,
+    editorialTitle: seat?.is_active ? seat.title : '',
+  });
+  return canSubmitCommunity(caps);
+}
+
+export const ensureCreatorProfile = async (userId) => {
+  const existing = await getCreatorProfileByUserId(userId);
+  if (existing) return existing;
+
+  const { data: account, error: accountError } = await sb()
+    .from('users')
+    .select('email, display_name, photo_url, role')
+    .eq('id', userId)
+    .maybeSingle();
+  if (accountError) throw accountError;
+  if (!account || !(await accountCanSubmitCommunity(userId, account.role))) {
+    throw new Error('CREATOR_PROFILE_REQUIRED');
+  }
+
+  const profileInput = {
+    displayName: account.display_name || account.email?.split('@')[0] || 'Creator',
+    photoURL: account.photo_url || '',
+    role: CREATOR_ROLES.includes(account.role) ? account.role : 'contributor',
+  };
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const slug = await generateUsername(account.display_name, account.email);
+    try {
+      const created = await insertCreatorProfile(userId, { ...profileInput, slug });
+      if (created) return created;
+      const saved = await getCreatorProfileByUserId(userId);
+      if (saved) return saved;
+    } catch (err) {
+      const existingProfile = await getCreatorProfileByUserId(userId);
+      if (existingProfile) return existingProfile;
+      if (attempt === 1) throw err;
+    }
+  }
+
+  throw new Error('CREATOR_PROFILE_REQUIRED');
 };
 
 export const getCreatorProfileBySlug = async (slug) => {
@@ -97,8 +174,14 @@ export const getCreatorProfileBySlug = async (slug) => {
 };
 
 export const getCreatorProfileByUserId = async (userId) => {
-  const { data } = await sb().from('creator_profiles').select('*').eq('user_id', userId).limit(1).maybeSingle();
-  return data ? rowToApp(data) : null;
+  const { data, error } = await sb()
+    .from('creator_profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true })
+    .limit(1);
+  if (error) throw error;
+  return data?.[0] ? rowToApp(data[0]) : null;
 };
 
 export const updateCreatorProfile = async (slug, updates) => {
@@ -143,7 +226,7 @@ export const saveAccountProfile = async (_userId, details) => {
 };
 
 export const createCreatorPost = async (authorId, post) => {
-  const profile = await getCreatorProfileByUserId(authorId);
+  const profile = await ensureCreatorProfile(authorId);
   if (!profile) throw new Error('CREATOR_PROFILE_REQUIRED');
 
   const postSlug = slugify(post.title) || `post-${Date.now()}`;

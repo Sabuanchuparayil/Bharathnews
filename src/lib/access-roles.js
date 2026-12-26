@@ -160,6 +160,13 @@ export function isStaffAccount(caps) {
   return capsAllow(caps, 'editorial') || capsAllow(caps, 'publish');
 }
 
+/** Community submit is open to contributor, vlogger, newsroom, and admin capabilities. */
+export function canSubmitCommunity(caps) {
+  return capsAllow(caps, 'contributor')
+    || capsAllow(caps, 'vlogger')
+    || capsAllow(caps, 'editorial');
+}
+
 /** Editors who can put a story live can also create and revoke desk API keys. */
 export function canManageDeskKeys(caps) {
   return capsAllow(caps, 'admin') || capsAllow(caps, 'publish');

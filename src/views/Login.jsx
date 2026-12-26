@@ -7,6 +7,8 @@ import { LogIn, Shield, AlertCircle, Mail } from 'lucide-react';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { EMAIL_VERIFICATION_ENABLED } from '@/lib/email-verification';
+import { getSupabaseBrowser } from '@/lib/supabase-client';
+import { readEmailSessionHash } from '@/lib/auth-hash';
 
 export default function Login() {
   const {
@@ -25,6 +27,48 @@ export default function Login() {
   const isAdminFlow = reason === 'admin' || next.startsWith('/admin');
   const isForbidden = reason === 'forbidden';
   const blockedReason = reason === 'suspended' || reason === 'deactivated' ? reason : null;
+  const callbackError = searchParams.get('error');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const fromLink = readEmailSessionHash(window.location.hash);
+    if (!fromLink) return undefined;
+
+    const clearHash = () => {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    };
+
+    if (fromLink.error) {
+      clearHash();
+      setError(fromLink.error);
+      return undefined;
+    }
+
+    const supabase = getSupabaseBrowser();
+    if (!supabase) {
+      setError('Authentication service unavailable.');
+      return undefined;
+    }
+
+    let cancelled = false;
+    supabase.auth.setSession({
+      access_token: fromLink.accessToken,
+      refresh_token: fromLink.refreshToken,
+    }).then(({ error: sessionError }) => {
+      if (cancelled) return;
+      if (sessionError) {
+        setError('This confirmation link is invalid or has expired.');
+        return;
+      }
+      clearHash();
+    }).catch(() => {
+      if (!cancelled) setError('This confirmation link is invalid or has expired.');
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.self !== window.top) {
@@ -124,10 +168,15 @@ export default function Login() {
             </div>
           )}
 
-          {error && (
+          {(error || callbackError) && (
             <div className="mb-4 flex items-start gap-2 text-left text-sm text-red-600 bg-red-50 dark:bg-red-950/30 rounded-xl p-3">
               <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span>
+                {error
+                  || (callbackError === 'missing_code' || callbackError === 'auth'
+                    ? 'Sign-in did not complete. Try again.'
+                    : 'Could not finish sign-in. Try again.')}
+              </span>
             </div>
           )}
 
@@ -194,6 +243,15 @@ export default function Login() {
             {' '}and{' '}
             <Link href="/privacy" className="text-brand-600 hover:underline">Privacy Policy</Link>.
           </p>
+
+          {!isAdminFlow && (
+            <p className="text-sm text-gray-500 mt-6 text-center">
+              Need an account?{' '}
+              <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-brand-600 hover:underline">
+                Create one
+              </Link>
+            </p>
+          )}
 
           <Link href="/" className="inline-block mt-4 text-sm text-gray-500 hover:text-brand-600 w-full text-center">
             ← Back to home

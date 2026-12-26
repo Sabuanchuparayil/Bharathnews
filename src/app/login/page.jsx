@@ -4,7 +4,7 @@ import { siteMetadata } from '@/lib/metadata';
 
 export const metadata = siteMetadata({
   title: 'Sign In',
-  description: 'Sign in to The Bharath News with your Google account.',
+  description: 'Sign in to The Bharath News with email or Google.',
   path: '/login',
 });
 

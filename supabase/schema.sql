@@ -173,6 +173,10 @@ CREATE TABLE IF NOT EXISTS creator_profiles (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_creator_profiles_user_id
+  ON creator_profiles (user_id)
+  WHERE user_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS creator_posts (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   author_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,

@@ -47,7 +47,7 @@ const CreatePost = () => {
       }
     } catch (err) {
       if (err.message === 'CREATOR_PROFILE_REQUIRED') {
-        toast.error('Complete your creator profile first.');
+        toast.error('Your creator profile could not be created. Refresh and try again.');
       } else {
         toast.error('Failed to submit content.');
       }

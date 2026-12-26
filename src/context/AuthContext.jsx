@@ -6,7 +6,7 @@ import { rowToApp } from '@/lib/db-mapper';
 import { toggleBookmark, toggleLike } from '../services/articles';
 import { setAuthCookies, clearAuthCookies, readAuthCaps } from '../lib/auth-cookies';
 import { hasCompleteProfile } from '@/lib/profile-fields';
-import { boardRoleFromLabel, canManageDeskKeys, capsForProfile, defaultAccessRoles, isStaffAccount, readAccessRoles } from '@/lib/access-roles';
+import { boardRoleFromLabel, canManageDeskKeys, canSubmitCommunity, capsForProfile, defaultAccessRoles, isStaffAccount, readAccessRoles } from '@/lib/access-roles';
 import logger from '../utils/logger';
 
 const AuthContext = createContext(null);
@@ -213,6 +213,22 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const signUpWithEmail = async (email, password, displayName, nextPath = '/dashboard') => {
+    const res = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: email.trim(),
+        password,
+        displayName: (displayName || '').trim(),
+        next: nextPath,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not create the account.');
+    return { needsConfirmation: true };
+  };
+
   const loginWithEmail = async (email, password) => {
     const supabase = getSupabaseBrowser();
     if (!supabase) throw new Error('Authentication unavailable. Please refresh and try again.');
@@ -224,6 +240,9 @@ export const AuthProvider = ({ children }) => {
       logger.error('Email login error:', error);
       if (error.message?.includes('Invalid login')) {
         throw new Error('Invalid email or password.');
+      }
+      if (/email not confirmed/i.test(error.message || '')) {
+        throw new Error('Confirm your email before signing in.');
       }
       if (/banned/i.test(error.message || '')) {
         throw new Error('This account has been suspended or deactivated. Contact the site owner.');
@@ -314,6 +333,7 @@ export const AuthProvider = ({ children }) => {
     accessReady,
     loginWithGoogle,
     loginWithEmail,
+    signUpWithEmail,
     logout,
     refreshUserProfile,
     updateUserInterests,
@@ -330,7 +350,7 @@ export const AuthProvider = ({ children }) => {
     isContentWriter: caps.has('editorial') || caps.has('admin'),
     isContributor: caps.has('contributor') || caps.has('admin'),
     isVlogger: caps.has('vlogger') || caps.has('admin'),
-    isCreator: caps.has('contributor') || caps.has('vlogger') || caps.has('editorial') || caps.has('admin'),
+    isCreator: canSubmitCommunity(caps),
     isEmployer: caps.has('employer') || caps.has('admin'),
     role,
   };

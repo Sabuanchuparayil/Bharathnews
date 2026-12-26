@@ -63,7 +63,7 @@ function isAssetPath(pathname) {
 
 function isAccountGateOpen(pathname) {
   if (isAssetPath(pathname)) return true;
-  if (pathname === '/login' || pathname === '/terms' || pathname === '/privacy' || pathname === '/contact') return true;
+  if (pathname === '/login' || pathname === '/signup' || pathname === '/terms' || pathname === '/privacy' || pathname === '/contact') return true;
   if (pathname === '/about' || pathname.startsWith('/about/')) return true;
   if (pathname.startsWith('/auth/') || pathname.startsWith('/api/')) return true;
   return false;
@@ -74,7 +74,7 @@ function redirectAccount(request, pathname) {
   const next = sanitizeNext(`${request.nextUrl.pathname}${request.nextUrl.search}`);
   url.pathname = pathname;
   url.search = '';
-  if (next !== pathname && next !== '/verify-email' && next !== '/complete-profile' && next !== '/login') {
+  if (next !== pathname && next !== '/verify-email' && next !== '/complete-profile' && next !== '/login' && next !== '/signup') {
     url.searchParams.set('next', next);
   }
   return NextResponse.redirect(url);

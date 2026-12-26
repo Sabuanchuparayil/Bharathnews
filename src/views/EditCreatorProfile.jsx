@@ -16,7 +16,7 @@ import {
   splitChoice,
   validateProfileDetails,
 } from '@/lib/profile-fields';
-import { getCreatorProfileByUserId, saveAccountProfile, updateCreatorProfile } from '../services/creator';
+import { ensureCreatorProfile, saveAccountProfile, updateCreatorProfile } from '../services/creator';
 
 const SOCIALS = [
   ['youtube', 'YouTube'],
@@ -47,7 +47,7 @@ export default function EditCreatorProfile() {
     if (loading || !user || !isCreator || !userProfile || seeded.current) return;
     const userId = user.id || user.uid;
     seeded.current = true;
-    getCreatorProfileByUserId(userId).then(profile => {
+    ensureCreatorProfile(userId).then(profile => {
       if (!profile) {
         setReady(true);
         return;

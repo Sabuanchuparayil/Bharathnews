@@ -7,7 +7,7 @@ import ShareButton from '../components/ShareButton';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { sessionUserId } from '@/lib/session-user';
-import { getMyCreatorPosts, getCreatorProfileByUserId, checkRevenueShareEligibility } from '../services/creator';
+import { getMyCreatorPosts, ensureCreatorProfile, checkRevenueShareEligibility } from '../services/creator';
 import { getCategoryLabel } from '../utils/categoryColors';
 import { pravasiPublicPath } from '@/lib/pravasi';
 
@@ -27,7 +27,7 @@ const CreatorSpace = () => {
     if (user && isCreator) {
       Promise.all([
         getMyCreatorPosts(sessionUserId(user)),
-        getCreatorProfileByUserId(sessionUserId(user)),
+        ensureCreatorProfile(sessionUserId(user)),
       ]).then(async ([myPosts, myProfile]) => {
         setPosts(myPosts);
         setProfile(myProfile);
