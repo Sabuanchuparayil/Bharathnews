@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { toast } from 'react-toastify';
 import { UserCircle } from 'lucide-react';
 import DeskLayout from '../components/DeskLayout';
-import PublishDialog, { languageStatus } from '../components/PublishDialog';
+import PublishDialog, { coverStatus, languageStatus } from '../components/PublishDialog';
 import { useAuth } from '../context/AuthContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { capsAllow } from '@/lib/access-roles';
@@ -21,6 +21,7 @@ const TABS = [
   { id: 'mine', label: 'My drafts' },
   { id: 'scheduled', label: 'Scheduled' },
   { id: 'published', label: 'Published' },
+  { id: 'unpublished', label: 'Unpublished' },
   { id: 'held_sensitive', label: 'Held (sensitive)' },
   { id: 'rejected', label: 'Rejected' },
 ];
@@ -524,6 +525,9 @@ const DeskReview = () => {
                   {arrivedIso(article) && (
                     <p className="text-xs text-gray-500 mt-1">Arrived {dubaiLabel(arrivedIso(article))} Dubai time</p>
                   )}
+                  {article.editorialStatus === 'published' && (
+                    <p className="text-xs text-gray-500 mt-1">{Number(article.views) || 0} views</p>
+                  )}
                   {article.editorialStatus === 'rejected' && article.editorNotes && (
                     <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">Rejected: {article.editorNotes}</p>
                   )}
@@ -550,7 +554,7 @@ const DeskReview = () => {
                   )}
                 </div>
               )}
-              {article.editorialStatus !== 'published' && (
+              {article.editorialStatus !== 'published' && article.editorialStatus !== 'unpublished' && (
                 <>
                   {/* Assignment dropdown */}
                   {canAssign && editors.length > 0 && (
@@ -621,10 +625,21 @@ const DeskReview = () => {
                   </div>
                 </>
               )}
+              {article.editorialStatus === 'unpublished' && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link href={`/desk/compose?id=${article.id}`} className="px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10">Edit and republish</Link>
+                  {canPublish && (
+                    <button type="button" onClick={() => openPublish(article)} disabled={openingId === article.id} className="px-4 py-2 bg-green-700 text-white rounded-xl text-sm disabled:opacity-50">Republish</button>
+                  )}
+                </div>
+              )}
               {article.editorialStatus === 'published' && (
                 <div className="mt-3 space-y-2">
                   {article.slug && (
                     <Link href={`/article/${article.slug}`} className="inline-block text-sm text-brand-700 dark:text-brand-300">Open live article</Link>
+                  )}
+                  {canCorrect && (
+                    <Link href={`/desk/compose?id=${article.id}`} className="inline-block px-4 py-2 rounded-xl text-sm border border-stone-200 dark:border-white/10">Edit story</Link>
                   )}
                   {canCorrect && (
                     <>
@@ -663,6 +678,7 @@ const DeskReview = () => {
         initialSkipMalayalam={publishTarget?.skipMalayalam === true}
         onPrepare={prepareLanguages}
         languages={publishTarget ? languageStatus({ ...publishTarget, catalog: settings.newsroom.languages }) : []}
+        cover={publishTarget ? coverStatus(publishTarget) : null}
         fixHref={publishTarget ? `/desk/compose?id=${publishTarget.id}` : ''}
         busy={publishing}
         onCancel={() => setPublishTarget(null)}

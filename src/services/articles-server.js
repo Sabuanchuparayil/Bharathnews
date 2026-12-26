@@ -20,17 +20,29 @@ export async function getArticleBySlugServer(slug) {
   return serializeDoc(rowToApp(data));
 }
 
+function isPublicArticle(row) {
+  const status = row?.editorial_status;
+  return !status || status === 'published';
+}
+
+async function redirectedArticle(supabase, decoded) {
+  const nextSlug = await slugForRedirect(decoded);
+  if (!nextSlug) return null;
+  const redirected = await supabase.from('articles').select('*').eq('slug', nextSlug).limit(1).maybeSingle();
+  if (!redirected.data || !isPublicArticle(redirected.data)) return null;
+  return { ...serializeDoc(rowToApp(redirected.data)), redirectedFrom: decoded };
+}
+
 /** Desk and unpublish explanation pages — includes non-public statuses. */
 export async function getArticleBySlugAdmin(slug) {
   const decoded = decodeURIComponent(slug || '');
   const supabase = getSupabaseAdmin();
   const { data } = await supabase.from('articles').select('*').eq('slug', decoded).limit(1).maybeSingle();
+  if (data && isPublicArticle(data)) return serializeDoc(rowToApp(data));
+  const redirected = await redirectedArticle(supabase, decoded);
+  if (redirected) return redirected;
   if (data) return serializeDoc(rowToApp(data));
-  const nextSlug = await slugForRedirect(decoded);
-  if (!nextSlug) return null;
-  const redirected = await supabase.from('articles').select('*').eq('slug', nextSlug).limit(1).maybeSingle();
-  if (!redirected.data) return null;
-  return { ...serializeDoc(rowToApp(redirected.data)), redirectedFrom: decoded };
+  return null;
 }
 
 export async function getTrendingArticlesServer(count = 5) {

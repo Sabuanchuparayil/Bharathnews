@@ -23,7 +23,7 @@ import { useSiteSettings } from '../context/SiteSettingsContext';
 import { editorialSourceName } from '@/lib/site-settings';
 import { formatArticleDateDubai } from '@/utils/articleDates';
 import { useInterests } from '../context/InterestContext';
-import { getArticleSourceLang, resolveArticleDisplay } from '../lib/article-translations';
+import { getArticleSourceLang, getStoredTranslation, resolveArticleDisplay } from '../lib/article-translations';
 import { isExcerptOnly, normalizeArticleBody } from '@/lib/article-content';
 import Breadcrumbs, { categoryCrumb } from '../components/Breadcrumbs';
 import ArticleText from '../components/ArticleText';
@@ -38,7 +38,11 @@ const Article = ({ slug: slugProp, initialArticle = null, publishedDates = null,
   const [runtimeTranslations, setRuntimeTranslations] = useState({});
   const [enrichedContent, setEnrichedContent] = useState(null);
   const [contentLoading, setContentLoading] = useState(false);
-  const [readLang, setReadLang] = useState(() => getArticleSourceLang(initialArticle));
+  const [readLang, setReadLang] = useState(() => {
+    const source = getArticleSourceLang(initialArticle);
+    if (viewLang && viewLang !== source && getStoredTranslation(initialArticle, viewLang)) return viewLang;
+    return source;
+  });
   const [loading, setLoading] = useState(!initialArticle);
   const startTime = useRef(Date.now());
   const heroRef = useRef(null);
@@ -94,12 +98,17 @@ const Article = ({ slug: slugProp, initialArticle = null, publishedDates = null,
   useEffect(() => {
     if (!article?.slug) return;
     const source = getArticleSourceLang(article);
-    if (viewLang === 'ml' && source !== 'ml' && article.translations?.ml) {
-      setReadLang('ml');
+    if (viewLang && viewLang !== source && getStoredTranslation(article, viewLang)) {
+      setReadLang(viewLang);
       return;
     }
     setReadLang(source);
   }, [article?.slug, viewLang]);
+
+  useEffect(() => {
+    if (!readLang) return;
+    document.documentElement.lang = readLang === 'ml' ? 'ml' : 'en';
+  }, [readLang]);
 
   useEffect(() => {
     if (!article?.slug) return undefined;

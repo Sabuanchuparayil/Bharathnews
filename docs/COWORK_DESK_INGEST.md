@@ -55,12 +55,18 @@ A matching title and language created in the last seven days is returned as a du
 
 ## Actions on an existing story
 
-`POST https://www.thebharathnews.com/api/desk/ingest/story`
+API keys create drafts only. `POST /api/desk/ingest/story` returns 403 for every key.
 
-- `{ "id", "action": "schedule", "scheduledAt": "ISO time" }`
-- `{ "id", "action": "publish", "publisherSlug", "category" }`
-- `{ "id", "action": "correct", ...full story, "correctionNote" }`
-- `{ "id", "action": "unpublish", "notes" }`
+A signed-in editor schedules, publishes, corrects, and unpublishes from the newsroom desk:
+
+`POST https://www.thebharathnews.com/api/desk/articles/<id>`
+
+```json
+{ "action": "publish", "publisherSlug": "satheesh-vellayambalam", "category": "gcc" }
+```
+
+- `{ "action": "correct", "correctionNote": "Updated the deadline time.", "title": "...", "fullContent": "..." }`
+- `{ "action": "unpublish", "notes": "Taken down for a factual correction." }`
 
 ## Keys
 

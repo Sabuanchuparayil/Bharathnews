@@ -19,7 +19,7 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
   const slug = String(body?.slug || '').trim();
-  if (!/^[a-z0-9-]{3,80}$/i.test(slug)) {
+  if (!/^[a-z0-9-]{3,130}$/i.test(slug)) {
     return NextResponse.json({ error: 'Invalid article.' }, { status: 400 });
   }
 

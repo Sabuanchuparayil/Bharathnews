@@ -1,5 +1,7 @@
 /** Openly licensed photos from Openverse. No API key. Results are sized for a news card. */
 
+import { transliterateMalayalam } from '@/utils/slugify';
+
 const STOP_WORDS = new Set(['the', 'a', 'an', 'of', 'and', 'to', 'in', 'for', 'on', 'with', 'from', 'after', 'over', 'new', 'its', 'that', 'this']);
 const LICENSE_LABEL = { cc0: 'CC0', pdm: 'Public domain', by: 'CC BY', 'by-sa': 'CC BY-SA' };
 const SCRIPT_LANG = [
@@ -144,7 +146,8 @@ export function coverSearchQuery(title) {
   if (/gold/.test(text) && /dubai|uae|emirates|dirham|\baed\b/.test(text)) return 'Dubai gold';
   if (/gold/.test(text)) return 'gold bars';
   if (/petrol|diesel|fuel/.test(text)) return 'petrol station';
-  const words = text
+  const latin = transliterateMalayalam(text).toLowerCase();
+  const words = latin
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(word => word.length > 2 && !STOP_WORDS.has(word));
@@ -259,7 +262,7 @@ export async function searchOpenImages({ query = '', page = 1, pageSize = 8 } = 
   let q = String(query || '').trim().slice(0, 180);
   if (!q) return [];
   if (!latinQuery(q)) {
-    const english = await englishQuery(q, 800);
+    const english = await englishQuery(q, 2500);
     if (english) q = english;
   }
   q = q.slice(0, 80);

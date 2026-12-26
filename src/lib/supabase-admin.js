@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from './supabase-server';
 import { rowToApp } from '@/lib/db-mapper';
 import { blockedAccountError } from '@/lib/account-status';
 import { ALLOWED_ROLES } from './roles';
-import { isRoleId, readAccessRoles, roleHasCap } from './access-roles';
+import { capsAllow, capsForUser, isRoleId, readAccessRoles, roleHasCap } from './access-roles';
 
 export { ALLOWED_ROLES };
 
@@ -37,6 +37,41 @@ export async function verifyAdminRequest(request) {
     if (blocked) return blocked;
 
     return { uid: user.id, email: user.email };
+  } catch (err) {
+    return { error: err?.message || 'Invalid token.', status: 401 };
+  }
+}
+
+/** Community moderation for admin accounts and board titles with the moderate cap. */
+export async function verifyModerationRequest(request) {
+  const authHeader = request.headers.get('authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return { error: 'Missing authorization token.', status: 401 };
+  }
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) {
+      return { error: 'Invalid token.', status: 401 };
+    }
+
+    const { data: profile } = await supabase
+      .from('users')
+      .select('role, status')
+      .eq('id', user.id)
+      .single();
+
+    const { caps } = await capsForUser(supabase, profile, user.id);
+    if (!profile || !capsAllow(caps, 'moderate')) {
+      return { error: 'Community moderation access required.', status: 403 };
+    }
+
+    const blocked = blockedAccountError(profile.status);
+    if (blocked) return blocked;
+
+    return { uid: user.id, email: user.email, caps };
   } catch (err) {
     return { error: err?.message || 'Invalid token.', status: 401 };
   }

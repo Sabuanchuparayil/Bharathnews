@@ -33,6 +33,18 @@ export function isStoredCoverUrl(value) {
   }
 }
 
+/** Recover the stored image URL from a site cover-proxy path. */
+export function storedCoverUrl(url) {
+  if (!url || typeof url !== 'string') return url || '';
+  if (!url.startsWith('/api/cover?')) return url;
+  try {
+    const parsed = new URL(url, 'https://www.thebharathnews.com');
+    return parsed.searchParams.get('src') || url;
+  } catch {
+    return url;
+  }
+}
+
 export function publicCoverPath(url, width = DEFAULT_WIDTH) {
   if (!url || typeof url !== 'string') return url;
   if (url.startsWith('/api/cover?')) return url;

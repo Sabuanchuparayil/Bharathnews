@@ -8,12 +8,12 @@ import { getDeskNav } from '../config/workspace-nav';
 import { ROLE_LABELS } from '@/lib/roles';
 
 const DeskShell = ({ children, ...pageProps }) => {
-  const { isAdmin, userProfile } = useAuth();
+  const { isAdmin, canModerate, userProfile } = useAuth();
   const role = userProfile?.editorialTitle
     || ROLE_LABELS[userProfile?.role]
     || 'Newsroom';
   return (
-    <WorkspaceShell workspace="desk" sections={getDeskNav({ isAdmin })} {...pageProps}>
+    <WorkspaceShell workspace="desk" sections={getDeskNav({ isAdmin, canModerate })} {...pageProps}>
       <p className="mb-4 text-xs uppercase tracking-wide text-gray-500">Signed in as {role}</p>
       {children}
     </WorkspaceShell>

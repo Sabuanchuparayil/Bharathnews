@@ -17,7 +17,7 @@ function filterPublished(articles) {
 async function getAdminAccessToken() {
   const supabase = getSupabaseBrowser();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.access_token) throw new Error('You must be signed in as admin.');
+  if (!session?.access_token) throw new Error('You must be signed in.');
   return session.access_token;
 }
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { Check, X, Users, FileText, Sparkles } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
+import DeskLayout from '../components/DeskLayout';
 import { useAuth } from '../context/AuthContext';
 import {
   getPendingApplications, reviewRoleApplication,
@@ -13,8 +14,10 @@ import { adminFetch, getModerationQueue, moderateKidsSubmission, unpublishCreato
 import { getCategoryLabel } from '../utils/categoryColors';
 import { kidsAgeBandLabel, kidsWorkTypeLabel } from '@/lib/kids-fields';
 
-const AdminModeration = () => {
-  const { isAdmin } = useAuth();
+const AdminModeration = ({ workspace = 'admin' }) => {
+  const { isAdmin, canModerate } = useAuth();
+  const allowed = Boolean(isAdmin || canModerate);
+  const Shell = workspace === 'desk' || !isAdmin ? DeskLayout : AdminLayout;
   const [tab, setTab] = useState('posts');
   const [applications, setApplications] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -29,7 +32,7 @@ const AdminModeration = () => {
       getPendingApplications(),
       getPendingCreatorPosts(),
       getModerationQueue(),
-      adminFetch('/api/admin/messages').catch(() => ({ messages: [] })),
+      isAdmin ? adminFetch('/api/admin/messages').catch(() => ({ messages: [] })) : Promise.resolve({ messages: [] }),
     ]);
     setApplications(apps);
     setPosts(pendingPosts);
@@ -40,8 +43,8 @@ const AdminModeration = () => {
   };
 
   useEffect(() => {
-    if (isAdmin) load().catch(err => toast.error(err.message || 'Could not load the queue'));
-  }, [isAdmin]);
+    if (allowed) load().catch(err => toast.error(err.message || 'Could not load the queue'));
+  }, [allowed, isAdmin]);
 
   const handleAppReview = async (app, approved) => {
     try {
@@ -62,7 +65,7 @@ const AdminModeration = () => {
         approved,
         feedback: feedback[`post-${post.id}`] || '',
       });
-      toast.success(approved ? 'Post published' : 'Post rejected');
+      toast.success(approved ? 'Post published immediately' : 'Post rejected');
       load();
     } catch {
       toast.error('Failed to moderate post');
@@ -107,8 +110,16 @@ const AdminModeration = () => {
     }
   };
 
+  if (!allowed) {
+    return (
+      <Shell title="Community moderation" description="Editors and the Editor-in-Chief review community submissions here.">
+        <p className="text-sm text-gray-500">Community moderation is limited to editors, the Editor-in-Chief, and admins.</p>
+      </Shell>
+    );
+  }
+
   return (
-    <AdminLayout title="Moderation Queue" description={`${posts.length} posts · ${publishedPosts.length} published · ${kidsSubmissions.length} kids · ${applications.length} applications · ${messages.length} messages`}>
+    <Shell title="Moderation Queue" description={`${posts.length} posts · ${publishedPosts.length} published · ${kidsSubmissions.length} kids · ${applications.length} applications${isAdmin ? ` · ${messages.length} messages` : ''}. Approving a post publishes it immediately.`}>
       <div className="flex flex-wrap gap-2 mb-6">
         <button
           onClick={() => setTab('posts')}
@@ -134,12 +145,14 @@ const AdminModeration = () => {
         >
           <Users className="w-4 h-4" /> Applications ({applications.length})
         </button>
-        <button
-          onClick={() => setTab('messages')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${tab === 'messages' ? 'bg-brand-600 text-white' : 'bg-surface-2 dark:bg-dark-surface-2 hover:bg-surface-3'}`}
-        >
-          Messages ({messages.filter(item => item.status !== 'closed').length})
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setTab('messages')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${tab === 'messages' ? 'bg-brand-600 text-white' : 'bg-surface-2 dark:bg-dark-surface-2 hover:bg-surface-3'}`}
+          >
+            Messages ({messages.filter(item => item.status !== 'closed').length})
+          </button>
+        )}
       </div>
 
       {tab === 'posts' && (
@@ -319,7 +332,7 @@ const AdminModeration = () => {
           ))}
         </div>
       )}
-    </AdminLayout>
+    </Shell>
   );
 };
 

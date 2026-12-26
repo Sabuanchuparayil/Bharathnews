@@ -9,11 +9,13 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { CATEGORIES } from '../config/feeds.config';
+import { ROLE_LABELS } from '@/lib/roles';
 
 const INTEREST_CATEGORIES = CATEGORIES.filter(c => !['all', 'breaking'].includes(c.id));
 
 const Settings = () => {
   const { user, userProfile, loginWithGoogle, logout, updateUserInterests, isCreator, isContentWriter, role } = useAuth();
+  const roleLabel = userProfile?.editorialTitle || ROLE_LABELS[role] || role;
   const { isDark, toggleTheme } = useTheme();
   const { permission, requestPermission } = useNotifications();
   const [selectedInterests, setSelectedInterests] = useState(
@@ -99,7 +101,7 @@ const Settings = () => {
           <div className="p-6">
             <h3 className="font-medium text-gray-900 dark:text-white mb-1">Desk API</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-              Draft, schedule, publish, correct, and unpublish originals with a revocable key.
+              Create drafts with a revocable key. Publish, correct, and unpublish from the newsroom desk.
             </p>
             <Link href="/desk/api" className="btn-primary text-sm">Open Desk API</Link>
           </div>
@@ -108,7 +110,7 @@ const Settings = () => {
         <div className="p-6">
           <h3 className="font-medium text-gray-900 dark:text-white mb-1">Creator Program</h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-            {isCreator ? `You are a ${role}. Manage your content and profile.` : 'Apply to share articles, stories, poems, or videos.'}
+            {isCreator ? `You are a ${roleLabel}. Manage your content and profile.` : 'Apply to share articles, stories, poems, or videos.'}
           </p>
           <div className="flex flex-wrap gap-2">
             {user && <Link href="/complete-profile" className="btn-secondary text-sm">Update your details</Link>}

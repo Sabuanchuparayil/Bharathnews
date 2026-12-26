@@ -639,7 +639,7 @@ const AdminSettings = () => {
             <div className="glass-card-solid rounded-2xl p-6">
               <h2 className="font-display font-bold text-lg mb-2">Desk API</h2>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                Create or revoke keys for draft ingest, scheduling, publishing, corrections, and unpublishing.
+                Create or revoke keys for draft ingest. Schedule, publish, correct, and unpublish from the newsroom desk.
               </p>
               <Link href="/desk/api" className="btn-primary inline-flex px-4 py-2 rounded-xl text-sm">Open Desk API</Link>
             </div>

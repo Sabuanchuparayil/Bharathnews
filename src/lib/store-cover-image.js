@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { Agent } from 'undici';
 import { getSupabaseAdmin } from '@/lib/supabase-server';
+import { storedCoverUrl } from '@/lib/public-cover';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES = {
@@ -116,7 +117,7 @@ async function fetchPublicImage(source, signal) {
 
 /** Copy a remote cover into article-images. Returns the original URL if the copy fails. */
 export async function storeCoverImage(imageUrl) {
-  const source = await publicHttpsUrl(imageUrl);
+  const source = await publicHttpsUrl(storedCoverUrl(imageUrl));
   if (!source) return String(imageUrl || '');
   const host = storedHost();
   if (host && new URL(source).hostname === host) return source;

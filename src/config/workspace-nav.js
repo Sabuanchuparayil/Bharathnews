@@ -60,16 +60,20 @@ export const ADMIN_NAV = [
   },
 ];
 
-export function getDeskNav({ isAdmin }) {
+export function getDeskNav({ isAdmin, canModerate }) {
+  const items = [
+    { href: '/desk', icon: Newspaper, label: 'Desk home', match: pathname => pathname === '/desk' },
+    { href: '/desk/compose', icon: PenSquare, label: 'Compose' },
+    { href: '/desk/review', icon: ClipboardCheck, label: 'Review queue' },
+    { href: '/desk/api', icon: Settings, label: 'Desk API' },
+  ];
+  if (canModerate) {
+    items.push({ href: '/desk/moderation', icon: Shield, label: 'Community' });
+  }
   const sections = [
     {
       label: 'Newsroom',
-      items: [
-        { href: '/desk', icon: Newspaper, label: 'Desk home', match: pathname => pathname === '/desk' },
-        { href: '/desk/compose', icon: PenSquare, label: 'Compose' },
-        { href: '/desk/review', icon: ClipboardCheck, label: 'Review queue' },
-        { href: '/desk/api', icon: Settings, label: 'Desk API' },
-      ],
+      items,
     },
   ];
   if (isAdmin) {

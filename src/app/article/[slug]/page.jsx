@@ -4,21 +4,35 @@ import UnpublishedStory from '@/views/UnpublishedStory';
 import { getArticleBySlugAdmin } from '@/services/articles-server';
 import { readEditorialSourceForIndexing, robotsForArticle } from '@/lib/indexing';
 import { getSupabaseAdmin } from '@/lib/supabase-server';
-import { siteMetadata, articleJsonLd, breadcrumbJsonLd, safeJsonLd, articleLanguageAlternates, articleOgImageUrl } from '@/lib/metadata';
+import { getArticleSourceLang } from '@/lib/article-translations';
+import {
+  siteMetadata,
+  articleJsonLd,
+  breadcrumbJsonLd,
+  safeJsonLd,
+  articleLanguageAlternates,
+  articleOgImageUrl,
+  articleEditionPath,
+  resolveArticleViewLang,
+} from '@/lib/metadata';
 import { articleModifiedIso, articlePublishedIso, formatArticleDateDubai } from '@/utils/articleDates';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { CATEGORY_ROUTES } from '@/config/category-taxonomy';
 
 export const dynamic = 'force-dynamic';
 
+function redirectPath(article, viewLang) {
+  return articleEditionPath(article.slug, getArticleSourceLang(article), viewLang);
+}
+
 export async function generateMetadata({ params, searchParams }) {
   const { slug } = await params;
   const query = await searchParams;
-  const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
   const raw = await getArticleBySlugAdmin(slug);
   if (!raw) notFound();
+  const viewLang = resolveArticleViewLang(raw, query?.lang);
   if (raw.redirectedFrom) {
-    permanentRedirect(viewLang === 'ml' ? `/article/${raw.slug}?lang=ml` : `/article/${raw.slug}`);
+    permanentRedirect(redirectPath(raw, viewLang));
   }
   if (raw.editorialStatus === 'unpublished') {
     return {
@@ -33,7 +47,8 @@ export async function generateMetadata({ params, searchParams }) {
   const modifiedIso = articleModifiedIso(article) || publishedIso;
   const publishedTime = publishedIso ? formatArticleDateDubai(publishedIso).iso : undefined;
   const modifiedTime = modifiedIso ? formatArticleDateDubai(modifiedIso).iso : publishedTime;
-  const metadataPath = viewLang === 'ml' ? `/article/${slug}?lang=ml` : `/article/${slug}`;
+  const sourceLang = getArticleSourceLang(article);
+  const metadataPath = articleEditionPath(slug, sourceLang, viewLang);
 
   const supabase = getSupabaseAdmin();
   const editorialSource = await readEditorialSourceForIndexing(supabase);
@@ -47,7 +62,7 @@ export async function generateMetadata({ params, searchParams }) {
       image: articleOgImageUrl({
         title: article.seo?.metaTitle || article.title,
         category: article.category,
-        language: article.language,
+        language: viewLang === 'ml' ? 'ml' : 'en',
         imageUrl: article.imageUrl,
       }),
       type: 'article',
@@ -56,7 +71,7 @@ export async function generateMetadata({ params, searchParams }) {
       modifiedTime,
       section: CATEGORY_ROUTES[(article.category || '').toLowerCase()]?.title || article.category || 'News',
     }),
-    alternates: articleLanguageAlternates(slug, article.language || 'en', article.translations),
+    alternates: articleLanguageAlternates(slug, sourceLang || article.language || 'en', article.translations, viewLang),
   };
   if (robots) meta.robots = robots;
   return meta;
@@ -65,11 +80,11 @@ export async function generateMetadata({ params, searchParams }) {
 export default async function ArticlePage({ params, searchParams }) {
   const { slug } = await params;
   const query = await searchParams;
-  const viewLang = query?.lang === 'ml' ? 'ml' : 'en';
   const raw = await getArticleBySlugAdmin(slug);
   if (!raw) notFound();
+  const viewLang = resolveArticleViewLang(raw, query?.lang);
   if (raw.redirectedFrom) {
-    permanentRedirect(viewLang === 'ml' ? `/article/${raw.slug}?lang=ml` : `/article/${raw.slug}`);
+    permanentRedirect(redirectPath(raw, viewLang));
   }
   if (raw.editorialStatus === 'unpublished') {
     return <UnpublishedStory article={raw} />;

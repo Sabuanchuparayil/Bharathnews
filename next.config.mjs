@@ -38,6 +38,21 @@ const nextConfig = {
       { source: '/technology', destination: '/tech', permanent: true },
       { source: '/technology/:path*', destination: '/tech', permanent: true },
       { source: '/editorial', destination: '/editorial-policy', permanent: true },
+      {
+        source: '/article/saudi-work-permit-deadline-december-31-qiwa-work-discontinued-indian-expats-21-december-2026',
+        destination: '/article/saudi-work-permits-31-dec-grace-period-covers-only-long-expired-and-never',
+        permanent: true,
+      },
+      {
+        source: '/article/saudi-work-permit-deadline-dec-31-what-expats-must-do',
+        destination: '/article/saudi-work-permits-31-dec-grace-period-covers-only-long-expired-and-never',
+        permanent: true,
+      },
+      {
+        source: '/article/saudi-qiwa-work-permit-deadline-december-31-indian-workers-10-december-2026',
+        destination: '/article/saudi-work-permits-31-dec-grace-period-covers-only-long-expired-and-never',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

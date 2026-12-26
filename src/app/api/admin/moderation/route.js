@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { verifyAdminRequest } from '@/lib/supabase-admin';
+import { verifyModerationRequest } from '@/lib/supabase-admin';
 import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { mapKidsRows, mapRows, moderateKidsSubmission, moderatePost, reviewApplication, unpublishPost } from '@/lib/admin-content';
 
 export async function GET(request) {
-  const auth = await verifyAdminRequest(request);
+  const auth = await verifyModerationRequest(request);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const supabase = getSupabaseAdmin();
@@ -45,7 +45,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const auth = await verifyAdminRequest(request);
+  const auth = await verifyModerationRequest(request);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   let body;

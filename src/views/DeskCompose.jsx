@@ -8,13 +8,14 @@ import DeskLayout from '../components/DeskLayout';
 import CoverImagePicker from '../components/CoverImagePicker';
 import MalayalamField, { MalayalamTypingSwitch } from '../components/MalayalamField';
 import StaffAuthorPicker from '../components/StaffAuthorPicker';
-import PublishDialog, { languageStatus } from '../components/PublishDialog';
+import PublishDialog, { coverStatus, languageStatus } from '../components/PublishDialog';
 import { useAuth } from '../context/AuthContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { capsAllow } from '@/lib/access-roles';
 import { CATEGORIES } from '../config/feeds.config';
 import { deskFetch } from '@/lib/desk-client';
 import { isStoredPlaceholderImage } from '@/utils/articleImages';
+import { storedCoverUrl } from '@/lib/public-cover';
 
 const EMPTY = {
   title: '',
@@ -39,6 +40,7 @@ const EMPTY = {
   skipEnglish: false,
   skipMalayalam: false,
   versions: {},
+  correctionNote: '',
 };
 
 const contentCategories = CATEGORIES.filter(item => item.id !== 'all');
@@ -79,6 +81,7 @@ const DeskCompose = () => {
   const [saving, setSaving] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [status, setStatus] = useState('draft');
+  const [loadError, setLoadError] = useState('');
   const [revisions, setRevisions] = useState([]);
   const languageKey = languages.map(item => `${item.code}:${item.label}`).join('|');
 
@@ -101,6 +104,7 @@ const DeskCompose = () => {
 
   useEffect(() => {
     if (!draftId) return;
+    setLoadError('');
     deskFetch(`/api/desk/articles/${draftId}`)
       .then(({ article, revisions: history }) => {
         const codes = languages.map(item => item.code);
@@ -112,17 +116,20 @@ const DeskCompose = () => {
           versions[item.code] = {
             title: version.title || '',
             summary: version.summary || '',
-            fullContent: version.fullContent || '',
+            fullContent: version.fullContent || version.full_content || '',
             sourceHash: version.sourceHash || '',
             provider: version.provider || '',
+            ...(typeof version.machineAssisted === 'boolean' ? { machineAssisted: version.machineAssisted } : {}),
+            reviewedAt: version.reviewedAt || '',
           };
         }
         setStatus(article.editorialStatus || 'draft');
         setRevisions(history || []);
+        const cover = storedCoverUrl(article.imageUrl || article.image_url || '');
         setForm({
           title: article.title || '',
           summary: article.summary || '',
-          fullContent: article.fullContent || '',
+          fullContent: article.fullContent || article.full_content || '',
           category: (Array.isArray(article.categories) && article.categories[0]) || article.category || settings.newsroom.defaultCategory || 'india',
           categories: (Array.isArray(article.categories) && article.categories.length
             ? article.categories
@@ -134,9 +141,9 @@ const DeskCompose = () => {
           authorPhotoUrl: article.authorPhotoUrl || '',
           authorTitle: article.authorTitle || '',
           tags: (article.topics || []).join(', '),
-          imageUrl: article.imageUrl && !isStoredPlaceholderImage(article.imageUrl) ? article.imageUrl : '',
-          imageCredit: article.imageCredit || '',
-          imageAlt: article.imageAlt || '',
+          imageUrl: cover && !isStoredPlaceholderImage(cover) ? cover : '',
+          imageCredit: article.imageCredit || article.image_credit || '',
+          imageAlt: article.imageAlt || article.image_alt || '',
           imageCaption: article.imageCaption || '',
           imageSourceUrl: article.imageSourceUrl || '',
           imageLicence: article.imageLicence || '',
@@ -148,9 +155,14 @@ const DeskCompose = () => {
           skipEnglish: article.skipEnglish === true && language !== 'en',
           skipMalayalam: article.skipMalayalam === true && language !== 'ml',
           versions,
+          correctionNote: article.correctionNote || '',
         });
       })
-      .catch(err => toast.error(err.message || 'Could not open this draft.'));
+      .catch(err => {
+        const message = err.message || 'Could not open this draft.';
+        setLoadError(message);
+        toast.error(message);
+      });
   }, [draftId, languageKey, languages, settings.newsroom.defaultCategory]);
 
   const payload = (publishNow = false, publishing = null) => {
@@ -176,7 +188,7 @@ const DeskCompose = () => {
       authorPhotoUrl: form.authorPhotoUrl,
       authorTitle: form.authorTitle,
       tags: form.tags,
-      imageUrl: form.imageUrl,
+      imageUrl: storedCoverUrl(form.imageUrl),
       imageCredit: form.imageCredit,
       imageAlt: form.imageAlt,
       imageCaption: form.imageCaption,
@@ -220,11 +232,45 @@ const DeskCompose = () => {
           }),
         });
       } else {
+        if (status === 'published' && String(form.correctionNote || '').trim().length < 8) {
+          toast.error('Add a correction note readers can see.');
+          setSaving(false);
+          return;
+        }
+        if (status === 'published') {
+          const cover = coverStatus({
+            imageUrl: form.imageUrl,
+            imageCredit: form.imageCredit,
+            imageAlt: form.imageAlt,
+            title: form.title,
+          });
+          if (!cover.ready) {
+            toast.error(cover.issues[0] || 'Add a cover image with credit and alt text before saving.');
+            setSaving(false);
+            return;
+          }
+          const missing = languageStatus({
+            language: form.language,
+            title: form.title,
+            fullContent: form.fullContent,
+            translations: form.versions,
+            catalog: languages,
+          }).filter(item => {
+            if (item.code === 'en' && form.language !== 'en' && form.skipEnglish) return false;
+            if (item.code === 'ml' && form.language !== 'ml' && form.skipMalayalam) return false;
+            return !item.ready;
+          });
+          if (missing.length) {
+            toast.error(`Add the ${missing.map(item => item.label).join(' and ')} version before saving this correction.`);
+            setSaving(false);
+            return;
+          }
+        }
         data = await deskFetch(`/api/desk/articles/${draftId}`, {
           method: 'PATCH',
           body: JSON.stringify({
             action: status === 'published' ? 'correct' : 'update',
-            correctionNote: 'Updated after publication.',
+            correctionNote: form.correctionNote,
             ...payload(false),
           }),
         });
@@ -241,6 +287,8 @@ const DeskCompose = () => {
             fullContent: version.fullContent || '',
             sourceHash: version.sourceHash || '',
             provider: version.provider || '',
+            ...(typeof version.machineAssisted === 'boolean' ? { machineAssisted: version.machineAssisted } : {}),
+            reviewedAt: version.reviewedAt || '',
           };
         };
         apply('en', prev.skipEnglish);
@@ -248,7 +296,7 @@ const DeskCompose = () => {
         return { ...prev, versions };
       });
       setPublishOpen(false);
-      toast.success(publishNow ? 'Published.' : 'Draft saved for review.');
+      toast.success(publishNow ? 'Published.' : status === 'published' ? 'Correction saved.' : 'Draft saved for review.');
       if (!draftId && data.article?.id && !publishNow) {
         window.history.replaceState(null, '', `/desk/compose?id=${data.article.id}`);
       }
@@ -361,6 +409,8 @@ const DeskCompose = () => {
           fullContent: version.fullContent || '',
           sourceHash: version.sourceHash || '',
           provider: version.provider || '',
+          ...(typeof version.machineAssisted === 'boolean' ? { machineAssisted: version.machineAssisted } : {}),
+          reviewedAt: version.reviewedAt || '',
         };
       });
       return { ...prev, skipEnglish, skipMalayalam, versions };
@@ -370,10 +420,11 @@ const DeskCompose = () => {
 
   return (
     <DeskLayout
-      title={draftId ? 'Edit draft' : 'Compose'}
+      title={draftId ? (status === 'published' ? 'Edit published story' : status === 'unpublished' ? 'Edit unpublished story' : 'Edit draft') : 'Compose'}
       description="Paste the co-work draft here. It stays unpublished until someone approves it on the review queue."
       maxWidth="max-w-3xl"
     >
+        {loadError && <p className="mb-4 text-sm text-red-600">{loadError}</p>}
         <form
           className="space-y-5"
           onSubmit={e => {
@@ -606,8 +657,21 @@ const DeskCompose = () => {
               </ul>
             </div>
           )}
+          {status === 'published' && (
+            <label className="block text-sm font-medium">
+              Correction note readers will see
+              <textarea
+                value={form.correctionNote}
+                onChange={e => set('correctionNote', e.target.value)}
+                rows={2}
+                placeholder="What changed, in a sentence readers can see"
+                className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-4 py-3 text-sm"
+              />
+              <span className="mt-1 block text-xs text-gray-500">At least 8 characters.</span>
+            </label>
+          )}
           <div className="flex flex-wrap gap-3">
-            <button type="submit" disabled={saving || (status === 'published' && !canCorrect)} className="btn-primary px-5 py-2.5 rounded-xl disabled:opacity-50">
+            <button type="submit" disabled={saving || (status === 'published' && (!canCorrect || String(form.correctionNote || '').trim().length < 8))} className="btn-primary px-5 py-2.5 rounded-xl disabled:opacity-50">
               {status === 'published' ? 'Save correction' : 'Save draft'}
             </button>
             {canPublish && status !== 'published' && status !== 'rejected' && (
@@ -632,6 +696,12 @@ const DeskCompose = () => {
             fullContent: form.fullContent,
             translations: form.versions,
             catalog: languages,
+          })}
+          cover={coverStatus({
+            imageUrl: form.imageUrl,
+            imageCredit: form.imageCredit,
+            imageAlt: form.imageAlt,
+            title: form.title,
           })}
           busy={saving}
           onCancel={() => setPublishOpen(false)}

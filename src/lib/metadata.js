@@ -1,6 +1,7 @@
 import { SITE_URL } from '@/lib/site-url';
 import { isStoredPlaceholderImage } from '@/utils/articleImages';
 import { publicCoverAbsoluteUrl } from '@/lib/public-cover';
+import { getArticleSourceLang, getStoredTranslation } from '@/lib/article-translations';
 import { articleModifiedIso, articlePublishedIso, formatArticleDateDubai } from '@/utils/articleDates';
 const SITE_NAME = 'The Bharath News';
 
@@ -61,9 +62,8 @@ export function siteMetadata({ title, description, path = '', image, type = 'web
 
 const LANG_MAP = { en: 'en', hi: 'hi', ml: 'ml', ta: 'ta', kn: 'kn', te: 'te', bn: 'bn', ur: 'ur' };
 
-function hasStoredTranslation(translations, code) {
-  const tr = translations?.[code];
-  return Boolean(tr && typeof tr === 'object' && (tr.title || tr.summary || tr.fullContent));
+function hasStoredTranslation(translations, code, language = 'en') {
+  return Boolean(getStoredTranslation({ translations, language }, code));
 }
 
 function languageUrl(pathname, lang) {
@@ -97,27 +97,50 @@ function metadataLanguageAlternates(path = '') {
   return languages;
 }
 
-export function articleLanguageAlternates(slug, language = 'en', translations = null) {
+function editionSourceLang(language) {
+  return language === 'ml' ? 'ml' : 'en';
+}
+
+/** Bare URL is the source edition. The other language uses `?lang=`. */
+export function articleEditionPath(slug, sourceLang, viewLang) {
+  const source = editionSourceLang(sourceLang);
+  const view = viewLang === 'ml' ? 'ml' : 'en';
+  if (view === source) return `/article/${slug}`;
+  return `/article/${slug}?lang=${view}`;
+}
+
+export function resolveArticleViewLang(article, langParam) {
+  const source = getArticleSourceLang(article) || article?.language || 'en';
+  const requested = langParam === 'ml' || langParam === 'en' ? langParam : '';
+  if (requested && requested !== source && getStoredTranslation(article, requested)) return requested;
+  if (source === 'ml' || source === 'en') return source;
+  if (requested === 'ml' || requested === 'en') return source;
+  return source || 'en';
+}
+
+export function articleLanguageAlternates(slug, language = 'en', translations = null, viewLang = 'en') {
   const pathname = `/article/${slug}`;
   const url = languageUrl(pathname);
   const source = LANG_MAP[language] ? language : 'en';
-  const englishUrl = source === 'en' || hasStoredTranslation(translations, 'en')
+  const englishReady = source === 'en' || hasStoredTranslation(translations, 'en', source);
+  const malayalamReady = source === 'ml' || hasStoredTranslation(translations, 'ml', source);
+  const englishUrl = englishReady
     ? (source === 'en' ? url : languageUrl(pathname, 'en'))
     : url;
-  const malayalamUrl = source === 'ml'
-    ? url
-    : hasStoredTranslation(translations, 'ml')
-      ? languageUrl(pathname, 'ml')
-      : null;
+  const malayalamUrl = malayalamReady
+    ? (source === 'ml' ? url : languageUrl(pathname, 'ml'))
+    : null;
 
   const languages = {
-    'en-IN': englishUrl,
-    'x-default': englishUrl,
+    'x-default': englishReady ? englishUrl : url,
   };
+  if (englishReady) languages['en-IN'] = englishUrl;
   if (malayalamUrl) languages['ml-IN'] = malayalamUrl;
 
+  const viewingMalayalam = viewLang === 'ml' && Boolean(malayalamUrl);
+  const viewingEnglish = viewLang === 'en' && englishReady;
   return {
-    canonical: url,
+    canonical: viewingMalayalam ? malayalamUrl : (viewingEnglish ? englishUrl : (malayalamUrl || url)),
     languages,
   };
 }
@@ -152,7 +175,11 @@ function capHeadline(text) {
 }
 
 export function articleJsonLd(article, options = {}) {
-  const viewLang = options.viewLang === 'ml' ? 'ml' : (LANG_MAP[article.language] || 'en');
+  const sourceLang = getArticleSourceLang(article) || article.language || 'en';
+  const viewLang = options.viewLang === 'ml' || options.viewLang === 'en'
+    ? options.viewLang
+    : editionSourceLang(sourceLang);
+  const editionUrl = `${SITE_URL}${articleEditionPath(article.slug, sourceLang, viewLang)}`;
   const publishedIso = articlePublishedIso(article) || new Date().toISOString();
   const modifiedIso = articleModifiedIso(article) || publishedIso;
   const publishDate = formatArticleDateDubai(publishedIso).iso;
@@ -175,7 +202,7 @@ export function articleJsonLd(article, options = {}) {
     '@type': 'NewsArticle',
     headline: capHeadline(article.title),
     description: article.summary,
-    url: `${SITE_URL}/article/${article.slug}${viewLang === 'ml' ? '?lang=ml' : ''}`,
+    url: editionUrl,
     image: [imageObject],
     datePublished: publishDate,
     dateModified: modifiedDate,
@@ -199,7 +226,7 @@ export function articleJsonLd(article, options = {}) {
     },
     mainEntityOfPage: {
       '@type': 'WebPage',
-      '@id': `${SITE_URL}/article/${article.slug}${viewLang === 'ml' ? '?lang=ml' : ''}`,
+      '@id': editionUrl,
     },
     articleSection: article.category || 'News',
     inLanguage: viewLang,

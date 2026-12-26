@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifyAdminRequest } from '@/lib/supabase-admin';
+import { verifyModerationRequest } from '@/lib/supabase-admin';
 import { getSupabaseAdmin } from '@/lib/supabase-server';
 import { rowToApp } from '@/lib/db-mapper';
 import { onArticlePublished } from '@/lib/on-article-published';
@@ -8,7 +8,7 @@ import { SITE_URL } from '@/lib/site-url';
 import { pravasiPublicPath } from '@/lib/pravasi';
 
 export async function POST(request) {
-  const auth = await verifyAdminRequest(request);
+  const auth = await verifyModerationRequest(request);
   if (auth.error) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -50,6 +50,9 @@ export async function POST(request) {
     const { data, error } = await supabase.from('articles').select('*').eq('id', articleId).single();
     if (error || !data) {
       return NextResponse.json({ error: 'Article not found.' }, { status: 404 });
+    }
+    if (data.is_citizen_content !== true && !data.creator_post_id) {
+      return NextResponse.json({ error: 'Community article required.' }, { status: 403 });
     }
 
     const article = rowToApp(data);

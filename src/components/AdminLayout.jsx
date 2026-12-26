@@ -9,8 +9,10 @@ import { useAuth } from '../context/AuthContext';
 import { ADMIN_NAV } from '../config/workspace-nav';
 
 const AdminLayout = ({ children, title, description, actions, maxWidth }) => {
-  const { user, isAdmin, loading } = useAuth();
+  const { user, isAdmin, canModerate, loading } = useAuth();
   const pathname = usePathname();
+  const moderationPath = pathname === '/admin/moderation' || pathname.startsWith('/admin/moderation/');
+  const allowed = isAdmin || (moderationPath && canModerate);
 
   if (loading) {
     return (
@@ -22,13 +24,13 @@ const AdminLayout = ({ children, title, description, actions, maxWidth }) => {
     );
   }
 
-  if (!user || !isAdmin) {
+  if (!user || !allowed) {
     return (
       <Layout showBottomNav={false} showChatbot={false}>
         <div className="flex items-center justify-center min-h-[60vh] px-4">
           <LoginPrompt
             title={!user ? 'Sign In Required' : 'Access Denied'}
-            description={!user ? 'Sign in with an admin account to access this page.' : 'Admin role required.'}
+            description={!user ? 'Sign in with an admin account to access this page.' : 'Admin or community moderation access required.'}
             nextPath={pathname}
             showAdminHint
           />

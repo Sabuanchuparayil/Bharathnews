@@ -11,15 +11,20 @@ export function getArticleSourceLang(article) {
   return detected || tagged;
 }
 
+function storedTranslationBody(tr) {
+  return String(tr?.fullContent || tr?.full_content || '').trim();
+}
+
 function isCompleteStoredTranslation(tr) {
   if (!tr || typeof tr !== 'object') return false;
-  return String(tr.title || '').trim().length >= 4 && String(tr.fullContent || '').trim().length >= 40;
+  return String(tr.title || '').trim().length >= 4 && storedTranslationBody(tr).length >= 40;
 }
 
 export function getStoredTranslation(article, langCode) {
   if (!article?.translations || !langCode) return null;
-  const tr = article.translations[langCode];
-  if (!isCompleteStoredTranslation(tr)) return null;
+  const raw = article.translations[langCode];
+  if (!isCompleteStoredTranslation(raw)) return null;
+  const tr = { ...raw, fullContent: storedTranslationBody(raw) };
   if (!translationMatchesTarget(tr.title, tr.fullContent, langCode)) return null;
   return tr;
 }

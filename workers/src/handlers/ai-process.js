@@ -1,6 +1,7 @@
 import { generateMultilingualArticle } from '../lib/llama.js';
 import { resolveArticlePicture, isCategoryFallbackImage } from '../lib/image-resolver.js';
 import { runQuery, insertRow, patchRawArticle } from '../lib/supabase-rest.js';
+import { findDeskOriginal } from '../lib/desk-original.js';
 import { loadSiteSettings } from '../lib/sources-loader.js';
 import { onArticlePublished } from '../lib/on-article-published.js';
 import { getOpenImageBudget } from '../lib/cf-limits.js';
@@ -72,6 +73,16 @@ export async function handleAIProcess(env) {
 async function processOneArticle(env, raw, targetLangs, settings, openBudget = null) {
   const slug = raw.slug || raw.id;
 
+  const existingOriginal = await findDeskOriginal(env, {
+    slug,
+    title: raw.title,
+    sourceUrl: raw.sourceUrl || raw.source_url || raw.link || '',
+  });
+  if (existingOriginal) {
+    await patchRawArticle(env, slug, { status: 'rejected', editorial_status: 'rejected', reject_reason: 'desk_original' });
+    return null;
+  }
+
   await patchRawArticle(env, slug, { status: 'processing' });
 
   const title = raw.title || '';
@@ -134,6 +145,16 @@ async function processOneArticle(env, raw, targetLangs, settings, openBudget = n
   if (!finalTitle.trim()) {
     console.error(`Skipping article with no title: ${slug}`);
     await patchRawArticle(env, slug, { status: 'rejected' });
+    return null;
+  }
+
+  const rewrittenOriginal = await findDeskOriginal(env, {
+    slug,
+    title: finalTitle,
+    sourceUrl: raw.sourceUrl || raw.source_url || raw.link || '',
+  });
+  if (rewrittenOriginal) {
+    await patchRawArticle(env, slug, { status: 'rejected', editorial_status: 'rejected', reject_reason: 'desk_original' });
     return null;
   }
 

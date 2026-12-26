@@ -52,13 +52,45 @@ const DeskApiKeys = () => {
   };
 
   return (
-    <DeskLayout title="Desk API" description="Keys for draft ingest, scheduling, publishing, corrections, and unpublishing.">
+    <DeskLayout title="Desk API" description="Keys for draft ingest. Publishing stays on the newsroom desk.">
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
       <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
         Send the key as Authorization Bearer or X-API-Key. Create drafts with POST /api/desk/ingest.
-        Schedule, publish, correct, or unpublish with POST /api/desk/ingest/story.
+        Schedule, publish, correct, and unpublish from Review.
         {envKeyConfigured ? ' The environment ingest key is also accepted.' : ''}
       </p>
+      <div className="mb-6 space-y-3">
+        <h2 className="font-display font-bold">Example: create a draft</h2>
+        <pre className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-white/10 p-4 text-xs whitespace-pre-wrap">{`POST /api/desk/ingest
+Authorization: Bearer <key>
+Content-Type: application/json
+
+{
+  "title": "UAE updates golden visa rules for skilled workers",
+  "summary": "What Indian professionals in the Gulf need to know.",
+  "fullContent": "Full English article body here...",
+  "category": "gcc",
+  "language": "en",
+  "author": "Bharath News Desk",
+  "imageUrl": "https://example.com/cover.jpg",
+  "imageCredit": "Photo: Agency",
+  "imageAlt": "Professionals walking through a Dubai office lobby",
+  "translation": {
+    "lang": "ml",
+    "title": "Malayalam title",
+    "summary": "Malayalam summary",
+    "fullContent": "Malayalam full article..."
+  }
+}`}</pre>
+        <h2 className="font-display font-bold">Desk actions after review</h2>
+        <p className="text-sm text-gray-600 dark:text-gray-300">These payloads are for the signed-in newsroom, not for API keys.</p>
+        <pre className="overflow-x-auto rounded-2xl border border-stone-200 dark:border-white/10 p-4 text-xs whitespace-pre-wrap">{`POST /api/desk/articles/<id>
+Authorization: Bearer <editor session>
+
+{ "action": "publish", "publisherSlug": "satheesh-vellayambalam", "category": "gcc" }
+{ "action": "correct", "correctionNote": "Updated the deadline time.", "title": "...", "fullContent": "..." }
+{ "action": "unpublish", "notes": "Taken down for a factual correction." }`}</pre>
+      </div>
       {!canManageDeskKeys && (
         <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">
           An editor can create a revocable key for this desk. Ask the Editor-in-Chief or an admin if you need one.

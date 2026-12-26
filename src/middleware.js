@@ -207,7 +207,9 @@ export async function middleware(request) {
       url.searchParams.set('reason', 'admin');
       return NextResponse.redirect(url);
     }
-    if (!caps.has('admin')) {
+    const moderationPath = pathname === '/admin/moderation' || pathname.startsWith('/admin/moderation/');
+    const allowed = caps.has('admin') || (moderationPath && caps.has('moderate'));
+    if (!allowed) {
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('next', sanitizeNext(pathname));

@@ -53,12 +53,10 @@ export async function GET(request) {
     }
   }
 
-  if (query.trim()) {
-    return NextResponse.json({ source: 'none', images: [] });
+  const catalog = searchImageCatalog({ query: query.trim() || category, category, offset });
+  if (catalog.length) {
+    return NextResponse.json({ source: 'catalog', images: catalog });
   }
 
-  return NextResponse.json({
-    source: 'catalog',
-    images: searchImageCatalog({ query, category, offset }),
-  });
+  return NextResponse.json({ source: 'none', images: [] });
 }

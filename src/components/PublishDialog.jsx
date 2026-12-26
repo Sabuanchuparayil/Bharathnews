@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { CATEGORIES } from '../config/feeds.config';
 import { deskFetch } from '@/lib/desk-client';
+import { translationMatchesTarget } from '../../shared/publication-lang.mjs';
+import { storedCoverUrl } from '@/lib/public-cover';
 
 const contentCategories = CATEGORIES.filter(item => item.id !== 'all');
 
@@ -25,11 +27,29 @@ export function languageStatus({ language, title, fullContent, translations, cat
   const primary = codes.some(item => item.code === language) ? language : codes[0].code;
   return codes.map(item => {
     if (item.code === primary) {
-      return { code: item.code, label: item.label, ready: hasVersion(title, fullContent, 8) };
+      const ready = hasVersion(title, fullContent, 8) && translationMatchesTarget(title, fullContent, item.code);
+      return { code: item.code, label: item.label, ready };
     }
     const version = translations?.[item.code] || {};
-    return { code: item.code, label: item.label, ready: hasVersion(version.title, version.fullContent) };
+    const body = version.fullContent || version.full_content || '';
+    const ready = hasVersion(version.title, body) && translationMatchesTarget(version.title, body, item.code);
+    return { code: item.code, label: item.label, ready };
   });
+}
+
+export function coverStatus({ imageUrl, imageCredit, imageAlt, title }) {
+  const url = storedCoverUrl(imageUrl || '');
+  const credit = String(imageCredit || '').trim();
+  const alt = String(imageAlt || '').trim();
+  const headline = String(title || '').trim();
+  const issues = [];
+  if (!url || !/^https?:\/\//i.test(url)) issues.push('Add a cover image.');
+  if (credit.length < 4) issues.push('Add an image credit line.');
+  if (alt.length < 8) issues.push('Add descriptive alt text for the cover.');
+  if (alt && headline && alt.toLowerCase() === headline.toLowerCase()) {
+    issues.push('Alt text must describe the photo, not repeat the headline.');
+  }
+  return { ready: issues.length === 0, issues };
 }
 
 export default function PublishDialog({
@@ -39,6 +59,7 @@ export default function PublishDialog({
   categories,
   authorSlug,
   languages,
+  cover,
   busy,
   storyLanguage,
   initialSkipEnglish,
@@ -149,7 +170,8 @@ export default function PublishDialog({
       return [...prev, id];
     });
   };
-  const canPublish = !busy && !loadingBoard && publisherSlug && chosenCategories.length > 0 && missing.length === 0;
+  const coverReady = !cover || cover.ready;
+  const canPublish = !busy && !loadingBoard && publisherSlug && chosenCategories.length > 0 && missing.length === 0 && coverReady;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
@@ -206,6 +228,16 @@ export default function PublishDialog({
             </p>
           )}
         </section>
+
+        {cover && !cover.ready && (
+          <section className="mt-5">
+            <h4 className="text-sm font-semibold">Cover</h4>
+            <ul className="mt-2 space-y-1 text-sm text-red-600">
+              {cover.issues.map(issue => <li key={issue}>{issue}</li>)}
+            </ul>
+            {fixHref && <a href={fixHref} className="mt-2 inline-block text-xs underline">Edit the draft</a>}
+          </section>
+        )}
 
         <fieldset className="mt-5">
           <legend className="text-sm font-semibold">Categories</legend>

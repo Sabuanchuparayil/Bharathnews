@@ -81,7 +81,7 @@ function trimSlug(slug, max) {
 }
 
 /** Readable article slug. Malayalam titles are transliterated; English titles are not cut mid-word. */
-export function articleSlug(text, max = 80) {
+export function articleSlug(text, max = 120) {
   const latin = transliterateMalayalam(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

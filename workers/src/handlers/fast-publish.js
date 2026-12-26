@@ -12,6 +12,7 @@ import { enqueueDistributionJobs } from '../lib/distribution-jobs.js';
 
 import { getLimits, getCronPublishOpts, getOpenImageBudget } from '../lib/cf-limits.js';
 import { isBlockedPublisher } from '../lib/blocked-sources.js';
+import { findDeskOriginal } from '../lib/desk-original.js';
 
 async function fetchPending(env, status, limit) {
   return runQuery(env, {
@@ -31,6 +32,16 @@ async function fetchPending(env, status, limit) {
 async function publishOne(env, raw, { skipImageResolve = false, skipSourceFetch = false, requireRealImage = false, openBudget = null } = {}) {
   const slug = raw.slug || raw.id;
   if (!slug || !raw.title?.trim()) return 'skipped';
+
+  const existingOriginal = await findDeskOriginal(env, {
+    slug,
+    title: raw.title,
+    sourceUrl: raw.sourceUrl || raw.source_url || '',
+  });
+  if (existingOriginal) {
+    await patchRawArticle(env, slug, { status: 'rejected', editorial_status: 'rejected', reject_reason: 'desk_original' });
+    return 'skipped';
+  }
 
   if (isBlockedPublisher({
     name: raw.source || '',

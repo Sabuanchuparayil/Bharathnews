@@ -9,6 +9,8 @@ import {
   readEditorialSourceForIndexing,
 } from '@/lib/indexing';
 import { formatArticleDateDubai } from '@/utils/articleDates';
+import { articleEditionPath } from '@/lib/metadata';
+import { getArticleSourceLang } from '@/lib/article-translations';
 
 export const PUBLICATION_NAME = 'The Bharath News';
 export const MAX_ITEMS = 1000;
@@ -84,9 +86,7 @@ export async function buildNewsSitemapXml(edition) {
   const items = rows.map(row => {
     const article = rowAsArticle(row);
     const headline = edition === 'ml' ? malayalamHeadline(article) : englishHeadline(article);
-    const loc = edition === 'ml'
-      ? `${SITE_URL}/article/${row.slug}?lang=ml`
-      : `${SITE_URL}/article/${row.slug}`;
+    const loc = `${SITE_URL}${articleEditionPath(row.slug, getArticleSourceLang(article), edition === 'ml' ? 'ml' : 'en')}`;
     return `
   <url>
     <loc>${escapeXml(loc)}</loc>

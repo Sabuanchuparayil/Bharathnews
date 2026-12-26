@@ -142,7 +142,7 @@ const CoverImagePicker = ({ category, title, imageUrl, imageCredit, onChange }) 
               }
               onChange({
                 imageUrl: nextUrl,
-                imageCredit: nextUrl.includes('unsplash.com') ? (imageCredit || 'Photo: Unsplash') : '',
+                imageCredit: nextUrl.includes('unsplash.com') ? (imageCredit || 'Photo: Unsplash') : (imageCredit || ''),
                 imageSourceUrl: '',
                 imageLicence: '',
               });
@@ -153,11 +153,17 @@ const CoverImagePicker = ({ category, title, imageUrl, imageCredit, onChange }) 
         </label>
       </div>
       {imageUrl && (
-        <div>
-          <img src={imageUrl} alt="" className="h-40 w-full object-cover rounded-xl" />
-          {imageCredit && <p className="text-xs text-gray-500 mt-1">{imageCredit}</p>}
-        </div>
+        <img src={imageUrl} alt="" className="h-40 w-full object-cover rounded-xl" />
       )}
+      <label className="block text-sm font-medium">
+        Image credit (required to publish)
+        <input
+          value={imageCredit || ''}
+          onChange={e => onChange({ imageCredit: e.target.value })}
+          placeholder="Photographer, agency, or licence line"
+          className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-surface-1 px-3 py-2 text-sm"
+        />
+      </label>
     </div>
   );
 };

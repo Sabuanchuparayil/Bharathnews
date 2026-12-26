@@ -45,14 +45,32 @@ const DeskHome = () => {
                 <p className="text-sm text-gray-500">Published this week</p>
                 <p className="font-display font-bold text-3xl">{stats.publishedWeek}</p>
               </div>
+              <div className="rounded-2xl border border-stone-200 dark:border-white/10 p-4">
+                <p className="text-sm text-gray-500">Views this week</p>
+                <p className="font-display font-bold text-3xl">{stats.viewsWeek || 0}</p>
+              </div>
+              <div className="rounded-2xl border border-stone-200 dark:border-white/10 p-4">
+                <p className="text-sm text-gray-500">Referral visits this week</p>
+                <p className="font-display font-bold text-3xl">{stats.visitorsWeek || 0}</p>
+              </div>
             </div>
+            <h2 className="font-display font-bold text-xl mt-8 mb-3">Most viewed this week</h2>
+            <ul className="space-y-2">
+              {(stats.mostViewed || []).length === 0 && <li className="text-sm text-gray-500">No view counts yet.</li>}
+              {(stats.mostViewed || []).map(item => (
+                <li key={item.id} className="rounded-xl border border-stone-200 dark:border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+                  <Link href={item.slug ? `/article/${item.slug}` : '/desk'} className="font-medium hover:text-brand-700">{item.title}</Link>
+                  <span className="text-xs uppercase text-gray-500">{Number(item.views) || 0} views this week</span>
+                </li>
+              ))}
+            </ul>
             <h2 className="font-display font-bold text-xl mt-8 mb-3">Recent desk copy</h2>
             <ul className="space-y-2">
               {(stats.recent || []).length === 0 && <li className="text-sm text-gray-500">No desk articles yet.</li>}
               {(stats.recent || []).map(item => (
                 <li key={item.id} className="rounded-xl border border-stone-200 dark:border-white/10 px-4 py-3 flex items-center justify-between gap-3">
                   <Link href={item.slug ? `/article/${item.slug}` : `/desk/compose?id=${item.id}`} className="font-medium hover:text-brand-700">{item.title}</Link>
-                  <span className="text-xs uppercase text-gray-500">{item.editorialStatus} · {item.language}</span>
+                  <span className="text-xs uppercase text-gray-500">{item.editorialStatus} · {item.language}{item.editorialStatus === 'published' ? ` · ${Number(item.views) || 0} views` : ''}</span>
                 </li>
               ))}
             </ul>

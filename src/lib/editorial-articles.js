@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from './supabase-server';
 import { articleSlug, slugify } from '@/utils/slugify';
 import { rememberSlugRedirect, slugIsReserved } from '@/lib/slug-redirects';
 import { storeCoverImage } from '@/lib/store-cover-image';
+import { storedCoverUrl } from '@/lib/public-cover';
 import { rowToApp, rowsToApp } from '@/lib/db-mapper';
 import { onArticlePublished } from '@/lib/on-article-published';
 import { resolveStaffAuthor } from '@/lib/staff-profiles';
@@ -58,7 +59,7 @@ function refreshPublicPages() {
 }
 
 function assertPublishImage(article) {
-  const url = cleanText(article.image_url ?? article.imageUrl, 500);
+  const url = cleanText(storedCoverUrl(article.image_url ?? article.imageUrl), 500);
   const credit = cleanText(article.image_credit ?? article.imageCredit, 180);
   const alt = cleanText(article.image_alt ?? article.imageAlt, 200);
   const title = cleanText(article.title, 200);
@@ -162,8 +163,8 @@ function missingLanguages(article, languages = []) {
     }
     const version = article.translations?.[item.code] || {};
     const title = cleanText(version.title, 200);
-    const body = String(version.fullContent || '').trim();
-    if (title.length < 4 || body.length < 40 || !translationMatchesTarget(version.title, version.fullContent, item.code)) {
+    const body = String(version.fullContent || version.full_content || '').trim();
+    if (title.length < 4 || body.length < 40 || !translationMatchesTarget(version.title, body, item.code)) {
       missing.push(item.label);
     }
   }
@@ -215,7 +216,7 @@ function markTranslationsReviewed(translations, languages = [], flags = {}) {
     const version = out[code];
     if (!version) continue;
     const title = String(version.title || '').trim();
-    const body = String(version.fullContent || '').trim();
+    const body = String(version.fullContent || version.full_content || '').trim();
     if (title.length < 4 || body.length < 40) continue;
     out[code] = { ...version, machineAssisted: false, reviewedAt: new Date().toISOString() };
   }
@@ -240,8 +241,8 @@ export function validateEditorialInput(body, { partial = false, languages = null
   const authorSlug = slugify(body.authorSlug || '') || null;
   const authorPhotoUrl = cleanText(body.authorPhotoUrl || body.author_photo_url, 500);
   const authorTitle = cleanText(body.authorTitle || body.author_title, 80);
-  const imageUrl = cleanText(body.imageUrl, 500);
-  const imageCredit = cleanText(body.imageCredit, 180);
+  const imageUrl = cleanText(storedCoverUrl(body.imageUrl || body.image_url), 500);
+  const imageCredit = cleanText(body.imageCredit || body.image_credit, 180);
   const imageAlt = cleanText(body.imageAlt || body.image_alt, 200);
   const imageCaption = cleanText(body.imageCaption || body.image_caption, 280);
   const imageSourceUrl = cleanText(body.imageSourceUrl || body.image_source_url, 500);
@@ -277,12 +278,12 @@ export function validateEditorialInput(body, { partial = false, languages = null
 
   const otherCode = [...allowed].find(code => code !== language) || [...allowed][0];
   const requestedOther = cleanText(other?.lang, 8);
-  const translation = other && (other.title || other.fullContent)
+  const translation = other && (other.title || other.fullContent || other.full_content)
     ? {
       lang: allowed.has(requestedOther) ? requestedOther : otherCode,
       title: cleanText(other.title, 200),
       summary: cleanText(other.summary, 500),
-      fullContent: String(other.fullContent || '').trim().slice(0, 50000),
+      fullContent: String(other.fullContent || other.full_content || '').trim().slice(0, 50000),
     }
     : null;
   const translations = {};
@@ -293,9 +294,13 @@ export function validateEditorialInput(body, { partial = false, languages = null
       translations[code] = {
         title: cleanText(version.title, 200),
         summary: cleanText(version.summary, 500),
-        fullContent: String(version.fullContent || '').trim().slice(0, 50000),
+        fullContent: String(version.fullContent || version.full_content || '').trim().slice(0, 50000),
         sourceHash: /^[a-f0-9]{16}$/.test(sourceHash) ? sourceHash : '',
         provider: version.provider === 'google-nmt' || version.provider === 'mymemory' ? version.provider : '',
+        ...(version.machineAssisted === false || version.machineAssisted === true
+          ? { machineAssisted: version.machineAssisted }
+          : {}),
+        reviewedAt: typeof version.reviewedAt === 'string' ? version.reviewedAt : '',
       };
     }
   }
@@ -359,23 +364,26 @@ async function uniqueSlug(supabase, title, ignoreId) {
     const { data } = await supabase.from('articles').select('id').eq('slug', candidate).maybeSingle();
     const reserved = await slugIsReserved(candidate, ignoreId);
     if ((!data || data.id === ignoreId) && !reserved) return candidate;
-    candidate = `${base}-${n}`.slice(0, 90);
+    candidate = `${base}-${n}`.slice(0, 130);
   }
-  return `${base}-${Date.now()}`.slice(0, 90);
+  return `${base}-${Date.now()}`.slice(0, 130);
 }
 
 function translationMap(primaryLang, translation, extras = null) {
   const out = {};
   const add = (lang, version) => {
     if (!lang || lang === primaryLang || !version) return;
-    if (!version.fullContent && !version.title) return;
+    const body = version.fullContent || version.full_content || '';
+    if (!body && !version.title) return;
+    const reviewed = version.machineAssisted === false || Boolean(version.reviewedAt);
     out[lang] = {
       title: version.title || '',
       summary: version.summary || '',
-      fullContent: version.fullContent || '',
-      machineAssisted: true,
+      fullContent: body,
+      machineAssisted: reviewed ? false : true,
       provider: version.provider === 'google-nmt' || version.provider === 'mymemory' ? version.provider : 'claude-cowork',
       sourceHash: /^[a-f0-9]{16}$/.test(String(version.sourceHash || '')) ? version.sourceHash : '',
+      ...(reviewed && version.reviewedAt ? { reviewedAt: version.reviewedAt } : {}),
       updatedAt: new Date().toISOString(),
     };
   };
@@ -568,6 +576,41 @@ function present(body, ...keys) {
   return keys.some(key => body && Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined && body[key] !== null);
 }
 
+function translationBody(version) {
+  return String(version?.fullContent || version?.full_content || '').trim();
+}
+
+/** Keep review metadata when a saved translation is unchanged. */
+function preserveReviewedTranslations(existing, next) {
+  const out = { ...(next || {}) };
+  for (const [code, version] of Object.entries(out)) {
+    const prev = existing?.[code];
+    if (!prev || !version) continue;
+    const same = String(prev.title || '').trim() === String(version.title || '').trim()
+      && translationBody(prev) === translationBody(version);
+    if (!same) continue;
+    out[code] = {
+      ...prev,
+      ...version,
+      fullContent: translationBody(version) || translationBody(prev),
+      machineAssisted: prev.machineAssisted === false || Boolean(prev.reviewedAt)
+        ? false
+        : (prev.machineAssisted === true || version.machineAssisted === true),
+      reviewedAt: prev.reviewedAt || version.reviewedAt || '',
+      provider: version.provider || prev.provider || '',
+      sourceHash: version.sourceHash || prev.sourceHash || '',
+    };
+  }
+  for (const [code, prev] of Object.entries(existing || {})) {
+    if (out[code] || !prev || typeof prev !== 'object') continue;
+    out[code] = {
+      ...prev,
+      fullContent: translationBody(prev),
+    };
+  }
+  return out;
+}
+
 /** Keep live fields the correction request did not send. */
 export function mergeCorrectionBody(existing, body = {}) {
   const source = body && typeof body === 'object' ? body : {};
@@ -587,6 +630,7 @@ export function mergeCorrectionBody(existing, body = {}) {
     merged.licenceReference = existing.licenceReference || existing.licence_reference || '';
   }
   if (!present(source, 'tags', 'topics')) merged.tags = existing.topics || existing.tags || [];
+  if (!present(source, 'imageUrl', 'image_url')) merged.imageUrl = existing.imageUrl || existing.image_url || '';
   if (!present(source, 'imageCredit', 'image_credit')) merged.imageCredit = existing.imageCredit || existing.image_credit || '';
   if (!present(source, 'imageAlt', 'image_alt')) merged.imageAlt = existing.imageAlt || existing.image_alt || '';
   if (!present(source, 'imageCaption', 'image_caption')) merged.imageCaption = existing.imageCaption || existing.image_caption || '';
@@ -597,7 +641,7 @@ export function mergeCorrectionBody(existing, body = {}) {
 }
 
 export async function updateEditorialArticle(id, input, { actorId = null, allowPublished = false } = {}) {
-  const { supabase } = await newsroomContext();
+  const { supabase, languages } = await newsroomContext();
   const { data: existing } = await supabase.from('articles').select('*').eq('id', id).maybeSingle();
   if (!existing) {
     const err = new Error('Article not found.');
@@ -643,17 +687,37 @@ export async function updateEditorialArticle(id, input, { actorId = null, allowP
   }
   const correctionNote = allowPublished ? cleanText(input.correctionNote, 500) : '';
   const flags = resolveSkipFlags({ ...resolved, language }, resolved, existing);
-  const translations = await withAutomaticPartner({
-    language,
-    title: resolved.title,
-    summary: resolved.summary,
-    fullContent: resolved.fullContent,
-    ...flags,
-    translations: dropWaived({
-      ...(existing.translations || {}),
-      ...translationMap(language, resolved.translation, resolved.translations),
-    }, flags),
-  });
+  let translations = dropWaived(preserveReviewedTranslations(existing.translations, {
+    ...(existing.translations || {}),
+    ...translationMap(language, resolved.translation, resolved.translations),
+  }), flags);
+  if (allowPublished) {
+    assertPublishImage({
+      ...resolved,
+      title: resolved.title,
+      image_url: resolved.imageUrl || '',
+      image_credit: resolved.imageCredit || '',
+      image_alt: resolved.imageAlt || '',
+    });
+    assertPublishLicence(resolved);
+    assertBilingual({
+      language,
+      title: resolved.title,
+      fullContent: resolved.fullContent,
+      translations,
+      ...flags,
+    }, languages);
+    translations = markTranslationsReviewed(translations, languages, flags);
+  } else {
+    translations = await withAutomaticPartner({
+      language,
+      title: resolved.title,
+      summary: resolved.summary,
+      fullContent: resolved.fullContent,
+      ...flags,
+      translations,
+    });
+  }
   const data = await writeRow(supabase, 'update', {
     title: resolved.title,
     slug,
@@ -705,11 +769,11 @@ const DESK_LIST_COLUMNS = [
   'id', 'title', 'slug', 'summary', 'author', 'author_slug', 'language', 'category',
   'categories', 'editorial_status', 'image_url', 'assigned_to', 'created_at',
   'published_at', 'scheduled_at', 'skip_english', 'skip_malayalam', 'submitted_by',
-  'editor_notes', 'correction_note', 'translations',
+  'editor_notes', 'correction_note', 'translations', 'views', 'image_credit', 'image_alt',
 ];
 const DESK_LIST_OPTIONAL = [
   'categories', 'skip_english', 'skip_malayalam', 'assigned_to', 'scheduled_at',
-  'submitted_by', 'editor_notes', 'correction_note',
+  'submitted_by', 'editor_notes', 'correction_note', 'views', 'image_credit', 'image_alt',
 ];
 
 function statusesForList(status) {
@@ -765,14 +829,39 @@ export async function listEditorialArticles({
     if (term) query = query.ilike('title', `%${term}%`);
     return query;
   });
-  return rowsToApp(rows);
+  return rowsToApp(rows).map(article => ({
+    ...article,
+    translations: normalizeStoredTranslations(article.translations),
+  }));
+}
+
+function normalizeStoredTranslations(translations) {
+  if (!translations || typeof translations !== 'object' || Array.isArray(translations)) return translations || {};
+  const out = {};
+  for (const [code, version] of Object.entries(translations)) {
+    if (!version || typeof version !== 'object') {
+      out[code] = version;
+      continue;
+    }
+    out[code] = {
+      ...version,
+      fullContent: version.fullContent || version.full_content || '',
+    };
+  }
+  return out;
 }
 
 export async function getEditorialArticle(id) {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from('articles').select('*').eq('id', id).maybeSingle();
   if (error) throw error;
-  return data ? rowToApp(data) : null;
+  if (!data) return null;
+  const article = rowToApp(data);
+  return {
+    ...article,
+    imageUrl: storedCoverUrl(article.imageUrl) || article.imageUrl || '',
+    translations: normalizeStoredTranslations(article.translations),
+  };
 }
 
 function partnerIsReady(language, translations, flags) {
@@ -781,9 +870,10 @@ function partnerIsReady(language, translations, flags) {
   if (!code) return true;
   if ((code === 'en' && flags.skipEnglish) || (code === 'ml' && flags.skipMalayalam)) return true;
   const version = translations?.[code] || {};
+  const body = String(version.fullContent || version.full_content || '').trim();
   return cleanText(version.title, 200).length >= 4
-    && String(version.fullContent || '').trim().length >= 40
-    && translationMatchesTarget(version.title, version.fullContent, code);
+    && body.length >= 40
+    && translationMatchesTarget(version.title, body, code);
 }
 
 /** Fill the missing partner language for a draft. Saves it when the draft already exists. */
@@ -1261,14 +1351,53 @@ export async function assignArticle(articleId, userId, { actorId = null, batchId
   return rowToApp(data);
 }
 
+async function loadWeeklyReferrers(supabase, sinceDay) {
+  const rows = [];
+  const pageSize = 1000;
+  for (let from = 0; from < 50000; from += pageSize) {
+    const { data, error } = await supabase
+      .from('article_referrers')
+      .select('article_id, host, hits')
+      .gte('day', sinceDay)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return { error, rows: [] };
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return { error: null, rows };
+}
+
+async function mostViewedThisWeek(supabase, hitsByArticle) {
+  const top = [...hitsByArticle.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+  if (!top.length) return [];
+  const { data, error } = await supabase
+    .from('articles')
+    .select('id, title, slug, views, language')
+    .in('id', top.map(([id]) => id));
+  if (error) return [];
+  const byId = new Map((data || []).map(row => [row.id, row]));
+  return top
+    .map(([id, weekViews]) => {
+      const row = byId.get(id);
+      if (!row) return null;
+      return { ...rowToApp(row), views: weekViews };
+    })
+    .filter(Boolean);
+}
+
 export async function editorialStats() {
   const { supabase, source } = await newsroomContext();
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const [queue, publishedWeek, ...recentBatches] = await Promise.all([
+  const sinceDay = since.slice(0, 10);
+  const [queue, publishedWeek, weeklyTraffic, ...recentBatches] = await Promise.all([
     supabase.from('articles').select('id', { count: 'exact', head: true }).eq('source', source).in('editorial_status', statusesForList('queue')),
     supabase.from('articles').select('id', { count: 'exact', head: true }).eq('source', source).eq('editorial_status', 'published').gte('published_at', since),
+    loadWeeklyReferrers(supabase, sinceDay),
     ...DESK_STATUSES.map(status => supabase.from('articles')
-      .select('id, title, slug, author, editorial_status, language, published_at, created_at')
+      .select('id, title, slug, author, editorial_status, language, published_at, created_at, views')
       .eq('source', source)
       .eq('editorial_status', status)
       .order('created_at', { ascending: false })
@@ -1276,9 +1405,23 @@ export async function editorialStats() {
   ]);
   const recent = recentBatches.flatMap(result => result.data || []);
   recent.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const hitsByArticle = new Map();
+  let viewsWeek = 0;
+  let visitorsWeek = 0;
+  if (!weeklyTraffic.error) {
+    for (const row of weeklyTraffic.rows) {
+      const hits = Number(row.hits) || 0;
+      viewsWeek += hits;
+      if (row.host && row.host !== 'direct') visitorsWeek += hits;
+      if (row.article_id) hitsByArticle.set(row.article_id, (hitsByArticle.get(row.article_id) || 0) + hits);
+    }
+  }
   return {
     queue: queue.count || 0,
     publishedWeek: publishedWeek.count || 0,
+    viewsWeek,
+    visitorsWeek,
+    mostViewed: weeklyTraffic.error ? [] : await mostViewedThisWeek(supabase, hitsByArticle),
     recent: rowsToApp(recent.slice(0, 8)),
   };
 }

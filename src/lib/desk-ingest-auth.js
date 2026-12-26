@@ -21,6 +21,6 @@ export async function verifyDeskIngestRequest(request) {
     role: 'content_writer',
     displayName: 'Claude Cowork',
     email: 'cowork@thebharathnews.com',
-    caps: ['editorial', 'publish', 'correct'],
+    caps: ['editorial'],
   };
 }

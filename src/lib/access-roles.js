@@ -7,6 +7,7 @@ export const CAPABILITY_OPTIONS = [
   { id: 'publish', label: 'Publish', detail: 'Approve a story and put it live' },
   { id: 'assign', label: 'Assign', detail: 'Hand a draft to an editor' },
   { id: 'correct', label: 'Correct', detail: 'Correct or unpublish a live story' },
+  { id: 'moderate', label: 'Community moderation', detail: 'Review Pravasi Jaalakam and Kids Corner submissions' },
   { id: 'contributor', label: 'Community articles', detail: 'Submit community writing' },
   { id: 'vlogger', label: 'Community videos', detail: 'Submit community videos' },
   { id: 'employer', label: 'Employer tools', detail: 'Post jobs and classifieds after approval' },
@@ -15,21 +16,26 @@ export const CAPABILITY_OPTIONS = [
 const CAP_IDS = new Set(CAPABILITY_OPTIONS.map(item => item.id));
 
 /** Every new sign-up gets `reader`, so it must never open staff areas. */
-export const READER_BLOCKED_CAPS = new Set(['admin', 'editorial', 'publish', 'assign', 'correct']);
+export const READER_BLOCKED_CAPS = new Set(['admin', 'editorial', 'publish', 'assign', 'correct', 'moderate']);
 
 const DEFAULT_CAPS = {
   reader: [],
   contributor: ['contributor'],
   vlogger: ['vlogger'],
   content_writer: ['editorial'],
-  admin: ['admin', 'editorial', 'publish', 'assign', 'correct', 'contributor', 'vlogger', 'employer'],
+  admin: ['admin', 'editorial', 'publish', 'assign', 'correct', 'moderate', 'contributor', 'vlogger', 'employer'],
   employer: ['employer'],
 };
 
 /** Editors sign off. Reporters and correspondents draft. */
 const TITLE_DEFAULT_CAPS = {
-  editor: ['editorial', 'publish', 'assign', 'correct'],
-  editor_in_chief: ['editorial', 'publish', 'assign', 'correct'],
+  editor: ['editorial', 'publish', 'assign', 'correct', 'moderate'],
+  editor_in_chief: ['editorial', 'publish', 'assign', 'correct', 'moderate'],
+};
+
+const TITLE_REQUIRED_CAPS = {
+  editor: ['editorial', 'publish', 'assign', 'correct', 'moderate'],
+  editor_in_chief: ['editorial', 'publish', 'assign', 'correct', 'moderate'],
 };
 
 /** Board titles that sign in as Content Writer. Content Writer itself stays an account role. */
@@ -85,7 +91,7 @@ export function normalizeAccessRoles(value) {
     if (builtinIds.has(id)) {
       const current = byId.get(id);
       current.label = EDITORIAL_TITLE_IDS.has(id) ? current.label : label;
-      if (id === 'admin') current.caps = [...new Set(['admin', ...caps])];
+      if (id === 'admin') current.caps = [...new Set(['admin', 'moderate', ...caps])];
       else if (id === 'reader') current.caps = caps.filter(cap => !READER_BLOCKED_CAPS.has(cap));
       else if (EDITORIAL_TITLE_IDS.has(id)) current.caps = caps.filter(cap => cap !== 'admin');
       else current.caps = caps;
@@ -107,6 +113,8 @@ export function normalizeAccessRoles(value) {
     if (!incomingIds.has(item.id)) {
       current.caps = [...(TITLE_DEFAULT_CAPS[item.id] || writerCaps)];
     }
+    const required = TITLE_REQUIRED_CAPS[item.id] || [];
+    if (required.length) current.caps = [...new Set([...current.caps, ...required])];
   }
 
   return [...byId.values()];
@@ -170,6 +178,11 @@ export function canSubmitCommunity(caps) {
 /** Editors who can put a story live can also create and revoke desk API keys. */
 export function canManageDeskKeys(caps) {
   return capsAllow(caps, 'admin') || capsAllow(caps, 'publish');
+}
+
+/** Editors and the Editor-in-Chief can review community submissions. */
+export function canModerateCommunity(caps) {
+  return capsAllow(caps, 'admin') || capsAllow(caps, 'moderate');
 }
 
 export function fallbackCaps(id) {
